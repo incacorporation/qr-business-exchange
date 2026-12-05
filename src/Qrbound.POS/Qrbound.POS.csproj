@@ -9,7 +9,7 @@
     <!-- NuGet package -->
     <IsPackable>true</IsPackable>
     <PackageId>Qrbound.POS</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>QRBound</Authors>
     <Description>A restaurant point of sale for Blazor Web Apps on SQL Server: customers scan a table's QR code, order from the menu on their phone and pay through qrbound; staff run the register, the kitchen screen, the menu and the tables.</Description>
     <PackageTags>qrbound;pos;point-of-sale;restaurant;qr;blazor;sqlserver</PackageTags>
@@ -21,8 +21,8 @@
   <ItemGroup>
     <!-- Server-side library: the pages run with Interactive Server rendering and talk to SQL Server directly. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.2" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.2" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

@@ -37,7 +37,7 @@ dotnet nuget add source https://nuget.pkg.github.com/incacorporation/index.json 
 Then add the package to your Blazor Web App (.NET 10, server):
 
 ```bash
-dotnet add package Qrbound.POS --version 0.1.0
+dotnet add package Qrbound.POS --version 0.1.1
 ```
 
 To upgrade later, run `dotnet add package Qrbound.POS` again (or change the version in your
