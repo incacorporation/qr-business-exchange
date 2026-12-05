@@ -1,23 +1,40 @@
 @page "/"
 @layout Qrbound.POS.Components.Shared.PosCustomerLayout
+@using Qrbound.POS.Components.Shared
 
 <PageTitle>Qrbound POS sample</PageTitle>
 
-<div class="wrap page">
-    <h1>Qrbound POS sample</h1>
-    <p class="muted">A restaurant POS from the Qrbound.POS component library.</p>
+<header class="hero">
+    <div class="wrap">
+        <div class="hero-title">
+            <span class="hero-logo initial" aria-hidden="true"><Icon Name="qr" /></span>
+            <div>
+                <h1>Qrbound POS</h1>
+                <p class="small mt-1">A restaurant point of sale built from the Qrbound.POS component library.</p>
+            </div>
+        </div>
+    </div>
+</header>
 
-    <div class="card stack">
-        <h2>Staff</h2>
-        <p><a href="pos">Open the POS</a>: register, kitchen screen, orders, menu, tables and QR codes. The first time, <a href="pos/setup">set it up</a> with the setup key.</p>
-        <h2>Customers</h2>
-        <p>Customers scan a table's QR code (printed from Tables &amp; QR codes). In development the demo restaurant's tables are:</p>
-        <ul>
-            @for (var n = 1; n <= 6; n++)
-            {
-                <li><a href="@($"r/harbor-street/t/demo{n:00}")">Table @n</a></li>
-            }
-            <li><a href="r/harbor-street">Takeaway</a></li>
-        </ul>
+<div class="wrap page stack">
+    <div class="card">
+        <div class="card-head"><div><h2>Staff</h2><p>Register, kitchen screen, orders, menu, tables and QR codes.</p></div></div>
+        <div class="card-body row">
+            <a class="btn btn-primary" href="pos"><Icon Name="register" /> Open the POS</a>
+            <a class="btn" href="pos/setup"><Icon Name="shield" /> First-time setup</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><div><h2>Customers</h2><p>Customers scan a table's QR code, printed from Tables &amp; QR codes. With the development demo data, try:</p></div></div>
+        <div class="card-body">
+            <div class="chips" style="flex-wrap:wrap">
+                @for (var n = 1; n <= 6; n++)
+                {
+                    <a class="chip" href="@($"r/harbor-street/t/demo{n:00}")">Table @n</a>
+                }
+                <a class="chip" href="r/harbor-street">Take Out</a>
+            </div>
+        </div>
     </div>
 </div>

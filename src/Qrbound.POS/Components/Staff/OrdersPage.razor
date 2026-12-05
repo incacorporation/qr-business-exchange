@@ -9,110 +9,146 @@
 
 <PageTitle>Orders · @(Restaurant?.Name ?? "POS")</PageTitle>
 
-@if (!Loaded) { <span class="spinner" role="status" aria-label="Loading"></span> }
-else if (Restaurant is null) { <p>Restaurant not found. <a href="pos">All restaurants</a></p> }
+@if (!Loaded) { <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div> }
+else if (Restaurant is null) { <NotFound /> }
 else
 {
     <StaffNav Restaurant="Restaurant" />
 
+    <div class="page-head">
+        <div>
+            <h2>Orders</h2>
+            <p>@day.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture)@(day == Today ? " · today" : "")</p>
+        </div>
+        <div class="actions">
+            <label class="check small" style="align-self:center"><input type="checkbox" @bind="unpaidOnly" @bind:after="LoadAsync" /> Unpaid only</label>
+            <input type="date" aria-label="Business day" value="@day.ToString("yyyy-MM-dd")" @onchange="ChangeDay" style="width:auto" />
+        </div>
+    </div>
+
     @if (Restaurant.QrboundBusinessId is null && !Checkout.Simulated)
     {
-        <div class="alert alert-warn">Card payments aren't set up: add the qrbound business ID in <a href="@($"pos/{Restaurant.Id}/settings")">Settings</a>.</div>
+        <div class="alert alert-warn mb-2"><Icon Name="alert" /><span>Card payments aren't set up: add the qrbound business ID in <a href="@($"pos/{Restaurant.Id}/settings")">Settings</a>.</span></div>
     }
-
-    <div class="row" style="margin-bottom:.75rem">
-        <input type="date" aria-label="Business day" value="@day.ToString("yyyy-MM-dd")" @onchange="ChangeDay" style="max-width:180px" />
-        <label class="check"><input type="checkbox" @bind="unpaidOnly" @bind:after="LoadAsync" /> Unpaid only</label>
-    </div>
 
     @if (summary is not null)
     {
         <div class="stats">
-            <div class="stat"><b class="num">@Money.Format(summary.SalesCents, Restaurant.Currency)</b><span>Sales (before tax), @summary.PaidOrders paid orders</span></div>
-            <div class="stat"><b class="num">@Money.Format(summary.CardCents, Restaurant.Currency)</b><span>Card, incl. tips</span></div>
-            <div class="stat"><b class="num">@Money.Format(summary.CashCents, Restaurant.Currency)</b><span>Cash</span></div>
-            <div class="stat"><b class="num">@Money.Format(summary.TipsCents, Restaurant.Currency)</b><span>Tips</span></div>
-            <div class="stat"><b class="num">@Money.Format(summary.TaxCents, Restaurant.Currency)</b><span>Tax collected</span></div>
-            <div class="stat"><b class="num">@summary.OpenOrders</b><span>Open orders</span></div>
+            <div class="stat accent">
+                <div class="label">Sales</div>
+                <div class="value">@Money.Format(summary.SalesCents, Restaurant.Currency)</div>
+                <div class="sub">@summary.PaidOrders paid order@(summary.PaidOrders == 1 ? "" : "s"), before tax</div>
+            </div>
+            <div class="stat"><div class="label">Card</div><div class="value">@Money.Format(summary.CardCents, Restaurant.Currency)</div><div class="sub">incl. tips</div></div>
+            <div class="stat"><div class="label">Cash</div><div class="value">@Money.Format(summary.CashCents, Restaurant.Currency)</div></div>
+            <div class="stat"><div class="label">Tips</div><div class="value">@Money.Format(summary.TipsCents, Restaurant.Currency)</div></div>
+            <div class="stat"><div class="label">Tax collected</div><div class="value">@Money.Format(summary.TaxCents, Restaurant.Currency)</div></div>
+            <div class="stat"><div class="label">Open orders</div><div class="value">@summary.OpenOrders</div></div>
         </div>
     }
 
-    @if (Error is not null) { <div class="alert alert-error" role="alert">@Error</div> }
+    @if (Error is not null) { <div class="alert alert-error mb-2" role="alert"><Icon Name="alert" /><span>@Error</span></div> }
 
-    @if (orders.Count == 0)
-    {
-        <p class="muted">No orders@(unpaidOnly ? " waiting for payment" : "") on @day.ToString("d MMM yyyy", CultureInfo.InvariantCulture).</p>
-    }
-    else
-    {
-        <table class="grid">
-            <thead>
-                <tr><th>#</th><th>Time</th><th>Where</th><th>Customer</th><th>Status</th><th>Payment</th><th class="right">Total</th><th></th></tr>
-            </thead>
-            <tbody>
-                @foreach (var o in orders)
-                {
-                    <tr>
-                        <td class="num"><b>@o.Number</b></td>
-                        <td class="num">@RestaurantService.ToLocal(Restaurant, o.CreatedAt).ToString("HH:mm")</td>
-                        <td>@PosUi.Where(o) <span class="small muted">@(o.Source == OrderSource.Customer ? "phone" : "register")</span></td>
-                        <td>
-                            @o.CustomerName
-                            @if (o.CustomerEmail is not null) { <div class="small muted">@o.CustomerEmail</div> }
-                        </td>
-                        <td><span class="@PosUi.StatusBadge(o.Status)">@PosUi.StatusLabel(o.Status)</span></td>
-                        <td><span class="@PosUi.PaymentBadge(o.PaymentStatus)">@PosUi.PaymentLabel(o)</span></td>
-                        <td class="right num">@Money.Format(o.PaidCents ?? o.TotalCents, o.Currency)</td>
-                        <td class="right"><button type="button" class="btn btn-sm" @onclick="() => Toggle(o.Id)">@(open == o.Id ? "Close" : "Open")</button></td>
-                    </tr>
-                    @if (open == o.Id)
+    <div class="table-wrap">
+        @if (orders.Count == 0)
+        {
+            <div class="empty">
+                <Icon Name="receipt" />
+                <h3>No orders@(unpaidOnly ? " waiting for payment" : "")</h3>
+                <p>Orders placed on @day.ToString("d MMM", CultureInfo.InvariantCulture) show up here as they come in.</p>
+            </div>
+        }
+        else
+        {
+            <table class="grid cards">
+                <thead>
+                    <tr><th>Order</th><th>Time</th><th>Where</th><th>Customer</th><th>Status</th><th>Payment</th><th class="right">Total</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in orders)
                     {
-                        <tr>
-                            <td colspan="8" style="background:var(--pos-bg)">
-                                <div class="register" style="grid-template-columns:1fr 360px">
-                                    <div class="card">
-                                        <OrderLinesView Order="o" />
-                                        <div class="row" style="margin-top:.75rem">
-                                            @if (o.Status == OrderStatus.AwaitingPayment)
-                                            {
-                                                <button type="button" class="btn btn-sm" @onclick="() => Act(() => Orders.SetStatusAsync(o.Id, OrderStatus.New))">Send to kitchen unpaid</button>
-                                            }
-                                            @if (o.Status is OrderStatus.New or OrderStatus.Preparing or OrderStatus.Ready)
-                                            {
-                                                <button type="button" class="btn btn-sm" @onclick="() => Act(() => Orders.SetStatusAsync(o.Id, OrderStatus.Completed))">Mark completed</button>
-                                            }
-                                            @if (o.Status is not (OrderStatus.Cancelled or OrderStatus.Completed))
-                                            {
-                                                <button type="button" class="btn btn-sm btn-danger" @onclick="() => confirmCancel = o.Id">Cancel order</button>
-                                            }
-                                        </div>
-                                        @if (confirmCancel == o.Id)
-                                        {
-                                            <div class="alert alert-warn" style="margin-top:.6rem">
-                                                Cancel order #@o.Number? Any open card payment request is cancelled too.
-                                                <div class="row" style="margin-top:.4rem">
-                                                    <button type="button" class="btn btn-sm btn-danger" @onclick="() => Act(() => Checkout.CancelOrderAsync(o.Id))">Yes, cancel it</button>
-                                                    <button type="button" class="btn btn-sm" @onclick="() => confirmCancel = null">Keep it</button>
-                                                </div>
-                                            </div>
-                                        }
-                                        <p class="small muted" style="margin-top:.6rem">
-                                            @if (o.CreatedBy is not null) { <span>Rung up by @o.CreatedBy. </span> }
-                                            @if (o.PaymentInvoiceNumber is not null) { <span>qrbound invoice @o.PaymentInvoiceNumber.</span> }
-                                        </p>
-                                    </div>
-                                    <div class="card">
-                                        <h3>Payment</h3>
-                                        <OrderPaymentPanel Order="o" OnChanged="LoadAsync" />
-                                    </div>
-                                </div>
+                        var isOpen = open == o.Id;
+                        <tr class="clickable @(isOpen ? "is-open" : null)" @onclick="() => Toggle(o.Id)">
+                            <td class="primary num"><b>#@o.Number</b></td>
+                            <td class="num" data-label="Time">@RestaurantService.ToLocal(Restaurant, o.CreatedAt).ToString("HH:mm")</td>
+                            <td data-label="Where">
+                                <span>@PosUi.Where(o) <span class="xsmall muted">· @(o.Source == OrderSource.Customer ? "phone" : "register")</span></span>
+                            </td>
+                            <td data-label="Customer">
+                                <span>
+                                    @(o.CustomerName ?? "—")
+                                    @if (o.CustomerEmail is not null) { <span class="xsmall muted" style="display:block">@o.CustomerEmail</span> }
+                                </span>
+                            </td>
+                            <td data-label="Status"><span class="@PosUi.StatusBadge(o.Status)">@PosUi.StatusLabel(o.Status)</span></td>
+                            <td data-label="Payment"><span class="@PosUi.PaymentBadge(o.PaymentStatus)">@PosUi.PaymentLabel(o)</span></td>
+                            <td class="right num strong" data-label="Total">@Money.Format(o.PaidCents ?? o.TotalCents, o.Currency)</td>
+                            <td class="right actions">
+                                <button type="button" class="btn btn-sm btn-ghost" aria-expanded="@(isOpen ? "true" : "false")" @onclick:stopPropagation="true" @onclick="() => Toggle(o.Id)">
+                                    @(isOpen ? "Close" : "Details") <Icon Name="@(isOpen ? "up" : "down")" />
+                                </button>
                             </td>
                         </tr>
+                        @if (isOpen)
+                        {
+                            <tr class="detail-row">
+                                <td colspan="8" class="detail">
+                                    <div class="split">
+                                        <div class="card">
+                                            <div class="card-head">
+                                                <h3>Order #@o.Number · @PosUi.Where(o)</h3>
+                                                <span class="@PosUi.StatusBadge(o.Status)">@PosUi.StatusLabel(o.Status)</span>
+                                            </div>
+                                            <div class="card-body">
+                                                <OrderLinesView Order="o" />
+                                                <p class="xsmall muted mt-2">
+                                                    @if (o.CreatedBy is not null) { <span>Rung up by @o.CreatedBy. </span> }
+                                                    @if (o.PaymentInvoiceNumber is not null) { <span>qrbound invoice @o.PaymentInvoiceNumber.</span> }
+                                                </p>
+                                                @if (confirmCancel == o.Id)
+                                                {
+                                                    <div class="alert alert-warn mt-2">
+                                                        <Icon Name="alert" />
+                                                        <div class="grow">
+                                                            Cancel order #@o.Number? Any open card payment request is cancelled too.
+                                                            <div class="row mt-1">
+                                                                <button type="button" class="btn btn-sm btn-danger-solid" @onclick="() => Act(() => Checkout.CancelOrderAsync(o.Id))">Yes, cancel it</button>
+                                                                <button type="button" class="btn btn-sm" @onclick="() => confirmCancel = null">Keep it</button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                            </div>
+                                            @if (o.Status is not (OrderStatus.Cancelled or OrderStatus.Completed))
+                                            {
+                                                <div class="card-foot row">
+                                                    @if (o.Status == OrderStatus.AwaitingPayment)
+                                                    {
+                                                        <button type="button" class="btn btn-sm" @onclick="() => Act(() => Orders.SetStatusAsync(o.Id, OrderStatus.New))"><Icon Name="kitchen" /> Send to kitchen unpaid</button>
+                                                    }
+                                                    @if (o.Status is OrderStatus.New or OrderStatus.Preparing or OrderStatus.Ready)
+                                                    {
+                                                        <button type="button" class="btn btn-sm" @onclick="() => Act(() => Orders.SetStatusAsync(o.Id, OrderStatus.Completed))"><Icon Name="check" /> Mark completed</button>
+                                                    }
+                                                    <button type="button" class="btn btn-sm btn-danger" style="margin-left:auto" @onclick="() => confirmCancel = o.Id"><Icon Name="x" /> Cancel order</button>
+                                                </div>
+                                            }
+                                        </div>
+                                        <div class="card">
+                                            <div class="card-head"><h3>Payment</h3></div>
+                                            <div class="card-body">
+                                                <OrderPaymentPanel Order="o" OnChanged="LoadAsync" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
                     }
-                }
-            </tbody>
-        </table>
-    }
+                </tbody>
+            </table>
+        }
+    </div>
 }
 
 @code {

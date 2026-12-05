@@ -45,8 +45,8 @@ public static class PosUi
         _ => "badge"
     };
 
-    /// <summary>"Table 4" or "Takeaway".</summary>
-    public static string Where(Order o) => o.Table?.Name ?? "Takeaway";
+    /// <summary>"Table 4" or "Take Out".</summary>
+    public static string Where(Order o) => o.Table?.Name ?? "Take Out";
 
     public static string Ago(DateTime utc, DateTime nowUtc)
     {

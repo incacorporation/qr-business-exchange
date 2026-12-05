@@ -13,32 +13,36 @@
 
 <PageTitle>Sign in · development</PageTitle>
 
-<div class="wrap page">
+<div class="auth">
     <div class="auth-box card">
-        @if (!Options.Value.CustomerSignIn.Simulate)
-        {
-            <h1>Not available</h1>
-            <p class="muted">Customers sign in with qrbound.</p>
-        }
-        else
-        {
-            <h1>Sign in with qrbound</h1>
-            <div class="alert alert-warn small">Development mode: this stands in for qrbound's sign-in page. No qrbound account is checked.</div>
-            <EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" FormName="pos-customer-dev-signin">
-                <DataAnnotationsValidator />
-                <div class="field">
-                    <label for="name">Name</label>
-                    <InputText id="name" @bind-Value="Input.Name" autocomplete="name" />
-                    <ValidationMessage For="() => Input.Name" />
-                </div>
-                <div class="field">
-                    <label for="email">Email</label>
-                    <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="email" />
-                    <ValidationMessage For="() => Input.Email" />
-                </div>
-                <button type="submit" class="btn btn-primary btn-block">Continue</button>
-            </EditForm>
-        }
+        <div class="card-body">
+            <div class="auth-mark"><Icon Name="qr" /></div>
+            @if (!Options.Value.CustomerSignIn.Simulate)
+            {
+                <h1>Not available</h1>
+                <p class="lead mb-0">Customers sign in with qrbound.</p>
+            }
+            else
+            {
+                <h1>Sign in with qrbound</h1>
+                <p class="lead">Sign in to see the menu, order and pay from your phone.</p>
+                <div class="alert alert-info small mb-2"><Icon Name="info" /><span>Development mode: this stands in for qrbound's sign-in page. No qrbound account is checked.</span></div>
+                <EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" FormName="pos-customer-dev-signin">
+                    <DataAnnotationsValidator />
+                    <div class="field">
+                        <label for="name">Name</label>
+                        <InputText id="name" @bind-Value="Input.Name" autocomplete="name" />
+                        <ValidationMessage For="() => Input.Name" />
+                    </div>
+                    <div class="field">
+                        <label for="email">Email</label>
+                        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="email" />
+                        <ValidationMessage For="() => Input.Email" />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block mt-1">Continue</button>
+                </EditForm>
+            }
+        </div>
     </div>
 </div>
 

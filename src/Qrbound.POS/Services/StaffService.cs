@@ -158,6 +158,62 @@ public sealed class StaffService(IDbContextFactory<PosDbContext> dbFactory, IOpt
         return s;
     }
 
+    // ---- qrbound sign-in ----
+
+    public async Task<StaffMember?> GetAsync(Guid id)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await db.Staff.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
+    }
+
+    /// <summary>
+    /// The active staff member a qrbound account is linked to. Throws when there's none, with a
+    /// message that says what to do.
+    /// </summary>
+    public async Task<StaffMember> SignInWithQrboundAsync(string qrboundUserId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var s = await db.Staff.FirstOrDefaultAsync(x => x.QrboundUserId == qrboundUserId);
+        if (s is null)
+        {
+            throw new PosException("This qrbound account isn't linked to a POS staff account yet. Sign in with your username and password, then link it under My account.");
+        }
+
+        if (!s.IsActive) throw new PosException("This staff account is switched off. Ask a manager.");
+        if (s.LockedUntil > clock.GetUtcNow().UtcDateTime) throw new PosException("This staff account is locked for a few minutes after wrong passwords.");
+
+        s.LastSignInAt = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync();
+        return s;
+    }
+
+    /// <summary>Links a qrbound account to a staff member, so they can sign in by scanning a QR code.</summary>
+    public async Task LinkQrboundAsync(Guid staffId, string qrboundUserId, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(qrboundUserId)) throw new PosException("qrbound didn't say which account this is.");
+
+        await using var db = await dbFactory.CreateDbContextAsync();
+        if (await db.Staff.AnyAsync(x => x.QrboundUserId == qrboundUserId && x.Id != staffId))
+        {
+            throw new PosException("That qrbound account is already linked to another staff member.");
+        }
+
+        var s = await db.Staff.FirstOrDefaultAsync(x => x.Id == staffId) ?? throw new PosException("Staff member not found.");
+        s.QrboundUserId = qrboundUserId;
+        s.QrboundEmail = string.IsNullOrWhiteSpace(email) ? null : email.Trim() is { Length: > 254 } e ? e[..254] : email.Trim();
+        s.QrboundLinkedAt = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task UnlinkQrboundAsync(Guid staffId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        await db.Staff.Where(x => x.Id == staffId).ExecuteUpdateAsync(u => u
+            .SetProperty(x => x.QrboundUserId, (string?)null)
+            .SetProperty(x => x.QrboundEmail, (string?)null)
+            .SetProperty(x => x.QrboundLinkedAt, (DateTime?)null));
+    }
+
     /// <summary>The identity put in the staff cookie.</summary>
     public static ClaimsPrincipal ToPrincipal(StaffMember s) =>
         new(new ClaimsIdentity(

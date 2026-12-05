@@ -6,15 +6,15 @@
     @foreach (var l in Order.Lines)
     {
         <li>
-            <span class="qty num">@l.Quantity×</span>
+            <span class="qty">@l.Quantity×</span>
             <span class="grow">
-                @l.Name
-                @if (l.ModifiersText is not null) { <span class="mods" style="display:block">@l.ModifiersText</span> }
-                @if (l.Notes is not null) { <span class="note" style="display:block">“@l.Notes”</span> }
+                <span class="name">@l.Name</span>
+                @if (l.ModifiersText is not null) { <span class="mods">@l.ModifiersText</span> }
+                @if (l.Notes is not null) { <span class="note">“@l.Notes”</span> }
             </span>
             @if (ShowPrices)
             {
-                <span class="num">@Money.Format(l.LineTotalCents, Order.Currency)</span>
+                <span class="amount">@Money.Format(l.LineTotalCents, Order.Currency)</span>
             }
         </li>
     }
@@ -22,12 +22,12 @@
 
 @if (Order.Notes is not null)
 {
-    <p class="small"><b>Note:</b> @Order.Notes</p>
+    <div class="order-note"><b>Note:</b> @Order.Notes</div>
 }
 
 @if (ShowPrices)
 {
-    <div class="totals num">
+    <div class="totals">
         <div><span>Subtotal</span><span>@Money.Format(Order.SubtotalCents, Order.Currency)</span></div>
         @if (Order.TaxCents > 0 || Order.TaxRatePercent > 0)
         {

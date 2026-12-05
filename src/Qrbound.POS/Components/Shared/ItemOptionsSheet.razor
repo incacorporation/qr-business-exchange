@@ -6,65 +6,74 @@
 <div class="sheet-backdrop" @onclick="Cancel">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="item-sheet-title" @onclick:stopPropagation="true">
         <div class="sheet-head">
-            <h2 id="item-sheet-title">@Item.Name</h2>
-            <button type="button" class="btn btn-round" aria-label="Close" @onclick="Cancel">×</button>
+            <div class="grow">
+                <h2 id="item-sheet-title">@Item.Name</h2>
+                <div class="muted num mt-1">@Money.Format(Item.PriceCents, Currency)</div>
+            </div>
+            <button type="button" class="btn btn-round btn-ghost" aria-label="Close" @onclick="Cancel"><Icon Name="x" /></button>
         </div>
 
-        @if (!string.IsNullOrEmpty(Item.ImageUrl) && ShowImage)
-        {
-            <img src="@Item.ImageUrl" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:.75rem" />
-        }
-        @if (!string.IsNullOrEmpty(Item.Description))
-        {
-            <p class="muted">@Item.Description</p>
-        }
+        <div class="sheet-body">
+            @if (!string.IsNullOrEmpty(Item.ImageUrl) && ShowImage)
+            {
+                <img class="sheet-image" src="@Item.ImageUrl" alt="" />
+            }
+            @if (!string.IsNullOrEmpty(Item.Description))
+            {
+                <p class="muted mb-2">@Item.Description</p>
+            }
 
-        @foreach (var g in Item.ModifierGroups)
-        {
-            var single = g.MaxSelect == 1;
-            <fieldset class="opt-group">
-                <legend>
-                    @g.Name
-                    <span class="small muted">@Rule(g)</span>
-                </legend>
-                @foreach (var m in g.Modifiers)
-                {
-                    var on = picked.Contains(m.Id);
-                    <label class="opt">
-                        @if (single)
+            @foreach (var g in Item.ModifierGroups)
+            {
+                var single = g.MaxSelect == 1;
+                <fieldset class="opt-group">
+                    <legend>
+                        <span>@g.Name</span>
+                        <span class="badge plain @(g.MinSelect > 0 ? "badge-warn" : null)">@Rule(g)</span>
+                    </legend>
+                    <div class="opt-list">
+                        @foreach (var m in g.Modifiers)
                         {
-                            <input type="radio" name="@($"g{g.Id:N}")" checked="@on" @onchange="() => PickOne(g, m)" />
+                            var on = picked.Contains(m.Id);
+                            <label class="opt">
+                                @if (single)
+                                {
+                                    <input type="radio" name="@($"g{g.Id:N}")" checked="@on" @onchange="() => PickOne(g, m)" />
+                                }
+                                else
+                                {
+                                    <input type="checkbox" checked="@on" disabled="@(!on && Count(g) >= g.MaxSelect)" @onchange="e => Toggle(m, e)" />
+                                }
+                                <span>@m.Name</span>
+                                @if (m.PriceDeltaCents > 0)
+                                {
+                                    <span class="price">+@Money.Format(m.PriceDeltaCents, Currency)</span>
+                                }
+                            </label>
                         }
-                        else
-                        {
-                            <input type="checkbox" checked="@on" disabled="@(!on && Count(g) >= g.MaxSelect)" @onchange="e => Toggle(m, e)" />
-                        }
-                        <span>@m.Name</span>
-                        @if (m.PriceDeltaCents > 0)
-                        {
-                            <span class="price num">+@Money.Format(m.PriceDeltaCents, Currency)</span>
-                        }
-                    </label>
-                }
-            </fieldset>
-        }
+                    </div>
+                </fieldset>
+            }
 
-        <div class="field">
-            <label for="item-note">Note for the kitchen <span class="muted small">(optional)</span></label>
-            <input id="item-note" type="text" maxlength="200" placeholder="e.g. no onions" @bind="notes" />
+            <div class="field">
+                <label for="item-note">Note for the kitchen <span class="muted small">(optional)</span></label>
+                <input id="item-note" type="text" maxlength="200" placeholder="e.g. no onions" @bind="notes" />
+            </div>
+
+            @if (error is not null)
+            {
+                <div class="alert alert-error mt-1" role="alert"><Icon Name="alert" /><span>@error</span></div>
+            }
         </div>
 
-        @if (error is not null)
-        {
-            <div class="alert alert-error" role="alert">@error</div>
-        }
-
-        <div class="row" style="margin-top:.5rem">
-            <button type="button" class="btn btn-round" aria-label="One fewer" disabled="@(quantity <= 1)" @onclick="() => quantity--">−</button>
-            <b class="num" style="min-width:2rem;text-align:center" aria-live="polite">@quantity</b>
-            <button type="button" class="btn btn-round" aria-label="One more" disabled="@(quantity >= OrderService.MaxQuantity)" @onclick="() => quantity++">+</button>
-            <button type="button" class="btn btn-primary grow" @onclick="Add">
-                <span>@(Editing is null ? "Add" : "Update")</span>
+        <div class="sheet-foot row-nowrap">
+            <span class="stepper">
+                <button type="button" class="btn btn-round btn-ghost" aria-label="One fewer" disabled="@(quantity <= 1)" @onclick="() => quantity--"><Icon Name="minus" /></button>
+                <b aria-live="polite">@quantity</b>
+                <button type="button" class="btn btn-round btn-ghost" aria-label="One more" disabled="@(quantity >= OrderService.MaxQuantity)" @onclick="() => quantity++"><Icon Name="plus" /></button>
+            </span>
+            <button type="button" class="btn btn-primary btn-lg grow" style="justify-content:space-between" @onclick="Add">
+                <span>@(Editing is null ? "Add to order" : "Update")</span>
                 <span class="num">@Money.Format(UnitPrice * quantity, Currency)</span>
             </button>
         </div>

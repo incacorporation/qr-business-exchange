@@ -9,53 +9,63 @@
 <div class="stack">
     @if (error is not null)
     {
-        <div class="alert alert-error" role="alert">@error</div>
+        <div class="alert alert-error" role="alert"><Icon Name="alert" /><span>@error</span></div>
     }
 
     @if (Order.PaymentStatus == PaymentStatus.Paid)
     {
         <div class="alert alert-ok">
-            <b>@PosUi.PaymentLabel(Order)</b> · @Money.Format(Order.PaidCents ?? Order.TotalCents, Order.Currency)
-            @if (Order.TipCents > 0) { <span> (tip @Money.Format(Order.TipCents, Order.Currency))</span> }
-            @if (Order.TransactionId is not null && Order.PaymentMethod == PaymentMethod.Qrbound) { <div class="small">CardPointe reference @Order.TransactionId</div> }
+            <Icon Name="check" />
+            <div>
+                <b>@PosUi.PaymentLabel(Order)</b> · <span class="num">@Money.Format(Order.PaidCents ?? Order.TotalCents, Order.Currency)</span>
+                @if (Order.TipCents > 0) { <span> (tip @Money.Format(Order.TipCents, Order.Currency))</span> }
+                @if (Order.TransactionId is not null && Order.PaymentMethod == PaymentMethod.Qrbound) { <div class="small">CardPointe reference @Order.TransactionId</div> }
+            </div>
         </div>
     }
     else if (Order.Status == OrderStatus.Cancelled)
     {
-        <div class="alert alert-warn">Cancelled.</div>
+        <div class="alert alert-warn"><Icon Name="x" /><span>This order was cancelled.</span></div>
     }
     else
     {
         @if (Order.PaymentStatus == PaymentStatus.NeedsReview)
         {
             <div class="alert alert-error">
-                <b>Check this payment.</b> @Order.PaymentError
-                @if (Order.PaymentInvoiceNumber is not null) { <div class="small">Look up invoice <b>@Order.PaymentInvoiceNumber</b> in CardPointe, then resolve it on qrbound's Take a payment page.</div> }
+                <Icon Name="alert" />
+                <div>
+                    <b>Check this payment.</b> @Order.PaymentError
+                    @if (Order.PaymentInvoiceNumber is not null) { <div class="small">Look up invoice <b>@Order.PaymentInvoiceNumber</b> in CardPointe, then resolve it on qrbound's Take a payment page.</div> }
+                </div>
             </div>
         }
         else if (Order.PaymentError is not null)
         {
-            <div class="alert alert-warn small">@Order.PaymentError</div>
+            <div class="alert alert-warn small"><Icon Name="info" /><span>@Order.PaymentError</span></div>
         }
 
-        <div class="row">
-            <button type="button" class="btn btn-primary grow" disabled="@busy" @onclick="ShowCard">Card: customer scans</button>
-            <button type="button" class="btn grow" disabled="@(busy || Order.PaymentStatus == PaymentStatus.NeedsReview)" @onclick="Cash">Cash @Money.Format(Order.TotalCents, Order.Currency)</button>
+        <div class="row-between">
+            <span class="muted">Amount due</span>
+            <b class="num" style="font-size:1.35rem">@Money.Format(Order.TotalCents, Order.Currency)</b>
+        </div>
+        <div class="form-grid cols-2">
+            <button type="button" class="btn btn-primary btn-lg" disabled="@busy" @onclick="ShowCard"><Icon Name="card" /> Card</button>
+            <button type="button" class="btn btn-lg" disabled="@(busy || Order.PaymentStatus == PaymentStatus.NeedsReview)" @onclick="Cash"><Icon Name="cash" /> Cash</button>
         </div>
 
         @if (showQr)
         {
-            <div class="qr-card">
+            <div class="qr-card pay">
                 <div class="qr"><PaymentQrCode Value="@Links.Order(Order.Restaurant!, Order)" Title="@($"Pay order {Order.Number}")" Size="170px" /></div>
-                <b>Scan to pay @Money.Format(Order.TotalCents, Order.Currency)</b>
-                <p class="small muted">Order #@Order.Number opens on the customer's phone, where they can add a tip and pay by card.</p>
+                <div class="qr-name">Scan to pay</div>
+                <p class="small muted">Order #@Order.Number opens on the customer's phone, where they add a tip and pay by card.</p>
                 @if (Order.PaymentStatus == PaymentStatus.Pending)
                 {
-                    <p class="small"><span class="spinner" style="width:14px;height:14px;vertical-align:middle"></span> Waiting for payment…</p>
+                    <p class="small row" style="justify-content:center"><span class="spinner sm"></span> Waiting for payment…</p>
                 }
                 @if (!Checkout.Simulated)
                 {
-                    <button type="button" class="btn btn-sm" disabled="@busy" @onclick="CheckNow">Check payment now</button>
+                    <button type="button" class="btn btn-sm" disabled="@busy" @onclick="CheckNow"><Icon Name="refresh" /> Check payment now</button>
                 }
             </div>
         }

@@ -9,58 +9,105 @@
 
 <PageTitle>Settings · @(Restaurant?.Name ?? "POS")</PageTitle>
 
-@if (!Loaded) { <span class="spinner" role="status" aria-label="Loading"></span> }
-else if (Restaurant is null || form is null) { <p>Restaurant not found. <a href="pos">All restaurants</a></p> }
+@if (!Loaded) { <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div> }
+else if (Restaurant is null || form is null) { <NotFound /> }
 else
 {
     <StaffNav Restaurant="Restaurant" />
-    @if (Error is not null) { <div class="alert alert-error" role="alert">@Error</div> }
-    @if (Notice is not null) { <div class="alert alert-ok" role="status">@Notice</div> }
 
-    <div class="register" style="grid-template-columns:minmax(0,640px) 1fr">
-        <div class="card">
-            <h2>Restaurant</h2>
-            <div class="field"><label for="s-name">Name</label><input id="s-name" type="text" maxlength="120" @bind="form.Name" /></div>
-            <div class="field">
-                <label for="s-slug">Link name</label>
-                <input id="s-slug" type="text" maxlength="60" @bind="form.Slug" />
-                <div class="hint">Customers' links start /r/@RestaurantService.Slugify(form.Slug). Changing it breaks printed takeaway QR codes and table codes.</div>
+    <div class="page-head">
+        <div>
+            <h2>Settings</h2>
+            <p>How this restaurant appears to customers, takes orders and gets paid.</p>
+        </div>
+    </div>
+
+    @if (Error is not null) { <div class="alert alert-error mb-2" role="alert"><Icon Name="alert" /><span>@Error</span></div> }
+    @if (Notice is not null) { <div class="alert alert-ok mb-2" role="status"><Icon Name="check" /><span>@Notice</span></div> }
+
+    <div class="card">
+        <section class="settings-section">
+            <header>
+                <h3>Restaurant</h3>
+                <p>Shown at the top of the customer menu.</p>
+            </header>
+            <div class="form-grid cols-2">
+                <div class="field"><label for="s-name">Name</label><input id="s-name" type="text" maxlength="120" @bind="form.Name" /></div>
+                <div class="field">
+                    <label for="s-slug">Link name</label>
+                    <div class="input-group"><span class="addon">/r/</span><input id="s-slug" type="text" maxlength="60" @bind="form.Slug" /></div>
+                </div>
+                <div class="field span-all"><label for="s-desc">Description</label><textarea id="s-desc" maxlength="500" placeholder="A line about the food, opening hours…" @bind="form.Description"></textarea></div>
+                <div class="field span-all">
+                    <label for="s-logo">Logo URL</label>
+                    <input id="s-logo" type="url" maxlength="500" placeholder="https://" @bind="form.LogoUrl" />
+                    <div class="hint">Changing the link name stops printed QR codes from working: reprint them afterwards.</div>
+                </div>
             </div>
-            <div class="field"><label for="s-desc">Description</label><textarea id="s-desc" maxlength="500" @bind="form.Description"></textarea></div>
-            <div class="field"><label for="s-logo">Logo URL</label><input id="s-logo" type="url" maxlength="500" @bind="form.LogoUrl" /></div>
-            <div class="row" style="align-items:flex-start">
-                <div class="field" style="width:120px"><label for="s-cur">Currency</label><input id="s-cur" type="text" maxlength="3" @bind="form.Currency" /></div>
-                <div class="field" style="width:140px"><label for="s-tax">Tax %</label><input id="s-tax" type="text" inputmode="decimal" @bind="taxText" /></div>
-                <div class="field grow">
+        </section>
+
+        <section class="settings-section">
+            <header>
+                <h3>Money &amp; time</h3>
+                <p>Menu prices exclude tax; tax is added at checkout.</p>
+            </header>
+            <div>
+            <div class="form-grid cols-3">
+                <div class="field"><label for="s-cur">Currency</label><input id="s-cur" type="text" maxlength="3" style="text-transform:uppercase" @bind="form.Currency" /></div>
+                <div class="field">
+                    <label for="s-tax">Sales tax</label>
+                    <div class="input-group"><input id="s-tax" type="text" inputmode="decimal" @bind="taxText" /><span class="addon">%</span></div>
+                </div>
+                <div class="field">
                     <label for="s-tz">Time zone</label>
                     <input id="s-tz" type="text" list="pos-zones" @bind="form.TimeZoneId" />
                     <datalist id="pos-zones">@foreach (var z in zones) { <option value="@z" /> }</datalist>
-                    <div class="hint">Orders are numbered per day in this zone.</div>
                 </div>
             </div>
-
-            <h2 style="margin-top:1rem">Ordering</h2>
-            <label class="check field"><input type="checkbox" @bind="form.OnlineOrderingOpen" /> Customers can order from their phones</label>
-            <label class="check field"><input type="checkbox" @bind="form.AllowTakeaway" /> Accept takeaway orders (no table)</label>
-            <label class="check field"><input type="checkbox" @bind="form.PayBeforeKitchen" /> Customers pay before the order goes to the kitchen</label>
-            <p class="hint">Off: phone orders go to the kitchen straight away, and the customer pays from the order page when they're ready (a tab).</p>
-
-            <h2 style="margin-top:1rem">Card payments (qrbound)</h2>
-            <div class="field">
-                <label for="s-biz">qrbound business ID</label>
-                <input id="s-biz" type="text" placeholder="00000000-0000-0000-0000-000000000000" @bind="businessText" />
-                <div class="hint">The qrbound business that takes this restaurant's card payments. The POS's qrbound service account must be a member of it, allowed to take payments. Its currency must be @form.Currency.</div>
+            <p class="hint">Order numbers restart each day in this time zone.</p>
             </div>
-            @if (!Checkout.Simulated && !Qrbound.IsConfigured)
-            {
-                <div class="alert alert-warn small">The POS has no qrbound service account yet (QrboundPos:Qrbound:ServiceAccountEmail / ServiceAccountPassword), so card payments won't work.</div>
-            }
-            @if (Checkout.Simulated)
-            {
-                <div class="alert alert-warn small">Payments are simulated (QrboundPos:Payments:Simulate). Nothing is charged.</div>
-            }
+        </section>
 
-            <button type="button" class="btn btn-primary" @onclick="Save">Save settings</button>
+        <section class="settings-section">
+            <header>
+                <h3>Ordering</h3>
+                <p>What customers can do after scanning a QR code.</p>
+            </header>
+            <div class="stack">
+                <label class="switch"><input type="checkbox" @bind="form.OnlineOrderingOpen" /><span class="track"></span> Customers can order from their phones</label>
+                <label class="switch"><input type="checkbox" @bind="form.AllowTakeaway" /><span class="track"></span> Accept take-out orders (no table)</label>
+                <div>
+                    <label class="switch"><input type="checkbox" @bind="form.PayBeforeKitchen" /><span class="track"></span> Customers pay before the order goes to the kitchen</label>
+                    <p class="hint">Off: phone orders go to the kitchen straight away and the customer pays from their order page when ready, like a tab.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="settings-section">
+            <header>
+                <h3>Card payments</h3>
+                <p>Charged through qrbound and CardPointe.</p>
+            </header>
+            <div>
+                <div class="field">
+                    <label for="s-biz">qrbound business ID</label>
+                    <input id="s-biz" type="text" placeholder="00000000-0000-0000-0000-000000000000" spellcheck="false" @bind="businessText" />
+                    <div class="hint">The qrbound business that takes this restaurant's card payments. The POS's qrbound service account must be a member allowed to take payments, and the business's currency must be @form.Currency.</div>
+                </div>
+                @if (!Checkout.Simulated && !Qrbound.IsConfigured)
+                {
+                    <div class="alert alert-warn small"><Icon Name="alert" /><span>The POS has no qrbound service account yet (QrboundPos:Qrbound:ServiceAccountEmail / ServiceAccountPassword), so card payments won't work.</span></div>
+                }
+                @if (Checkout.Simulated)
+                {
+                    <div class="alert alert-info small"><Icon Name="info" /><span>Payments are simulated (QrboundPos:Payments:Simulate). Nothing is charged.</span></div>
+                }
+            </div>
+        </section>
+
+        <div class="sticky-actions">
+            <button type="button" class="btn" @onclick="LoadAsync">Discard changes</button>
+            <button type="button" class="btn btn-primary" @onclick="Save"><Icon Name="check" /> Save settings</button>
         </div>
     </div>
 }

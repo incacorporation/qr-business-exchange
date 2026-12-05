@@ -1,0 +1,58 @@
+@namespace Qrbound.POS.Components.Staff
+@using Qrbound.SignIn
+@inject StaffQrboundSignIn QrSignIn
+@inject StaffService Staff
+@inject NavigationManager Nav
+
+@* "Sign in with qrbound" for staff: the QrboundSignIn component from Qrbound.SignIn shows a QR code;
+   the staff member scans it with their phone and approves with their passkey. Rendered as an
+   interactive island inside the static sign-in page. *@
+
+<div class="qr-signin">
+    @if (error is null)
+    {
+        <QrboundSignIn @key="attempt" Category="@QrSignIn.Category" ShowRedirectFallback="false" AutoRenewCount="3"
+                       OnSignedIn="OnSignedInAsync" />
+    }
+    else
+    {
+        <div class="alert alert-error mb-2" role="alert"><Icon Name="alert" /><span>@error</span></div>
+        <button type="button" class="btn btn-block" @onclick="Retry"><Icon Name="refresh" /> New QR code</button>
+    }
+</div>
+
+@code {
+    /// <summary>Where to go once signed in (a path of this app).</summary>
+    [Parameter] public string? ReturnUrl { get; set; }
+
+    private string? error;
+    private int attempt;
+
+    private async Task OnSignedInAsync(QrboundSignInResult result)
+    {
+        try
+        {
+            var identity = await QrSignIn.VerifyAsync(result);
+            var member = await Staff.SignInWithQrboundAsync(identity.Subject);
+            var ticket = QrSignIn.IssueTicket(member.Id);
+            var back = Uri.EscapeDataString(CustomerSignIn.SafeReturnUrl(string.IsNullOrEmpty(ReturnUrl) ? "/pos" : ReturnUrl));
+
+            // A normal request sets the cookie; this component's circuit can't.
+            Nav.NavigateTo($"{StaffQrboundSignIn.CompletePath.TrimStart('/')}?ticket={ticket}&returnUrl={back}", forceLoad: true);
+        }
+        catch (PosException ex)
+        {
+            error = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            error = "qrbound can't be reached right now. Try again in a moment.";
+        }
+    }
+
+    private void Retry()
+    {
+        error = null;
+        attempt++; // a fresh QrboundSignIn, with a new QR code
+    }
+}

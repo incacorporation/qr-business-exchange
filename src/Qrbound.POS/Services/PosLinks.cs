@@ -12,7 +12,7 @@ public sealed class PosLinks(NavigationManager nav, IOptions<QrboundPosOptions> 
     /// <summary>The menu for a table: what the table's printed QR code opens.</summary>
     public string Table(Restaurant r, DiningTable t) => $"{Base}r/{r.Slug}/t/{t.Code}";
 
-    /// <summary>The menu for takeaway (counter or window QR code).</summary>
+    /// <summary>The menu for take out (counter or window QR code).</summary>
     public string Takeaway(Restaurant r) => $"{Base}r/{r.Slug}";
 
     /// <summary>An order's page, where the customer pays it.</summary>

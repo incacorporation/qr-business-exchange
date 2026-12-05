@@ -12,103 +12,158 @@
 
 <PageTitle>Register · @(Restaurant?.Name ?? "POS")</PageTitle>
 
-@if (!Loaded) { <span class="spinner" role="status" aria-label="Loading"></span> }
-else if (Restaurant is null) { <p>Restaurant not found. <a href="pos">All restaurants</a></p> }
+@if (!Loaded) { <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div> }
+else if (Restaurant is null) { <NotFound /> }
 else
 {
     <StaffNav Restaurant="Restaurant" />
 
-    <div class="register">
-        <div>
-            <div class="row" style="margin-bottom:.75rem">
-                @foreach (var c in menu)
-                {
-                    <button type="button" class="btn btn-sm @(category == c.Id ? "btn-primary" : null)" @onclick="() => category = c.Id">@c.Name</button>
-                }
-                <input type="text" placeholder="Search items" aria-label="Search items" @bind="search" @bind:event="oninput" style="max-width:220px;margin-left:auto" />
+    <div class="register register-page">
+        <section aria-label="Menu">
+            <div class="register-tools">
+                <div class="chips grow" role="tablist" aria-label="Categories">
+                    @foreach (var c in menu)
+                    {
+                        <button type="button" role="tab" aria-selected="@(category == c.Id && string.IsNullOrWhiteSpace(search) ? "true" : "false")"
+                                class="chip @(category == c.Id && string.IsNullOrWhiteSpace(search) ? "active" : null)"
+                                @onclick="() => { category = c.Id; search = null; }">@c.Name</button>
+                    }
+                </div>
+                <div class="search">
+                    <input type="search" placeholder="Search items" aria-label="Search items" @bind="search" @bind:event="oninput" />
+                </div>
             </div>
+
             @if (menu.Count == 0)
             {
-                <p class="muted">Nothing on the menu to sell. @if (IsManager) { <a href="@($"pos/{Restaurant.Id}/menu")">Add items</a> }</p>
+                <div class="card">
+                    <div class="empty">
+                        <Icon Name="menu" />
+                        <h3>Nothing to sell yet</h3>
+                        <p>Add categories and items to the menu first.</p>
+                        @if (IsManager) { <a class="btn btn-primary mt-2" href="@($"pos/{Restaurant.Id}/menu")"><Icon Name="plus" /> Add items</a> }
+                    </div>
+                </div>
+            }
+            else if (!VisibleItems.Any())
+            {
+                <div class="card"><div class="empty"><Icon Name="search" /><h3>No items match "@search"</h3></div></div>
             }
             <div class="tiles">
                 @foreach (var item in VisibleItems)
                 {
                     <button type="button" class="tile" @onclick="() => Tap(item)">
                         <b>@item.Name</b>
-                        <span class="num muted">@Money.Format(item.PriceCents, Restaurant.Currency)@(item.ModifierGroups.Count > 0 ? " +" : "")</span>
+                        <span class="price">@Money.Format(item.PriceCents, Restaurant.Currency)</span>
+                        @if (item.ModifierGroups.Count > 0) { <span class="opts" title="Has options"><Icon Name="sliders" /></span> }
                     </button>
                 }
             </div>
-        </div>
+        </section>
 
-        <div class="card ticket">
+        <aside class="card ticket" tabindex="-1" @ref="ticketRef" aria-label="Ticket">
             @if (placed is not null)
             {
-                <div class="row"><h2 class="grow">Order #@placed.Number</h2><span class="@PosUi.StatusBadge(placed.Status)">@PosUi.StatusLabel(placed.Status)</span></div>
-                <p class="muted small">@PosUi.Where(placed)@(placed.CustomerName is null ? "" : $" · {placed.CustomerName}")</p>
-                <OrderLinesView Order="placed" />
-                <h3 style="margin-top:1rem">Payment</h3>
-                <OrderPaymentPanel Order="placed" OnChanged="RefreshPlaced" />
-                <button type="button" class="btn btn-block" style="margin-top:1rem" @onclick="NewTicket">New order</button>
+                <div class="card-head">
+                    <div>
+                        <h2>Order #@placed.Number</h2>
+                        <p>@PosUi.Where(placed)@(placed.CustomerName is null ? "" : $" · {placed.CustomerName}")</p>
+                    </div>
+                    <span class="@PosUi.StatusBadge(placed.Status)">@PosUi.StatusLabel(placed.Status)</span>
+                </div>
+                <div class="card-body stack-lg">
+                    <OrderLinesView Order="placed" />
+                    <div>
+                        <h4 class="mb-1">Payment</h4>
+                        <OrderPaymentPanel Order="placed" OnChanged="RefreshPlaced" />
+                    </div>
+                </div>
+                <div class="card-foot">
+                    <button type="button" class="btn btn-dark btn-block" @onclick="NewTicket"><Icon Name="plus" /> New order</button>
+                </div>
             }
             else
             {
-                <h2>New order</h2>
-                <div class="row" style="margin-bottom:.6rem">
-                    <select aria-label="Table" @bind="tableText" class="grow" style="width:auto">
-                        <option value="">Takeaway / counter</option>
-                        @foreach (var t in tables.Where(t => t.IsActive))
-                        {
-                            <option value="@t.Id.ToString()">@t.Name</option>
-                        }
-                    </select>
-                    <input type="text" placeholder="Name" aria-label="Customer name" maxlength="80" @bind="customerName" class="grow" style="width:auto" />
+                <div class="card-head">
+                    <h2>New order</h2>
+                    @if (ticket.Count > 0) { <button type="button" class="btn btn-sm btn-ghost" @onclick="() => ticket.Clear()">Clear</button> }
                 </div>
-
-                @if (ticket.Count == 0)
-                {
-                    <p class="muted">Tap items to add them.</p>
-                }
-                else
-                {
-                    <ul class="lines">
-                        @foreach (var l in ticket)
-                        {
-                            <li>
-                                <span class="grow">
-                                    <b>@l.Name</b>
-                                    @if (l.ModifiersText is not null) { <span class="mods" style="display:block">@l.ModifiersText</span> }
-                                    @if (l.Notes is not null) { <span class="note" style="display:block">“@l.Notes”</span> }
-                                </span>
-                                <span class="row" style="flex-wrap:nowrap">
-                                    <button type="button" class="btn btn-round btn-sm" aria-label="@($"One fewer {l.Name}")" @onclick="() => Qty(l, -1)">−</button>
-                                    <b class="num">@l.Quantity</b>
-                                    <button type="button" class="btn btn-round btn-sm" aria-label="@($"One more {l.Name}")" @onclick="() => Qty(l, 1)">+</button>
-                                </span>
-                                <span class="num" style="min-width:4.5rem;text-align:right">@Money.Format(l.UnitPriceCents * l.Quantity, Restaurant.Currency)</span>
-                            </li>
-                        }
-                    </ul>
-                    <div class="totals num">
-                        <div><span>Subtotal</span><span>@Money.Format(Subtotal, Restaurant.Currency)</span></div>
-                        <div><span>Tax</span><span>@Money.Format(Money.Tax(Subtotal, Restaurant.TaxRatePercent), Restaurant.Currency)</span></div>
-                        <div class="total"><span>Total</span><span>@Money.Format(Subtotal + Money.Tax(Subtotal, Restaurant.TaxRatePercent), Restaurant.Currency)</span></div>
+                <div class="card-body">
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="reg-table">Table</label>
+                            <select id="reg-table" @bind="tableText">
+                                <option value="">Take Out / Counter</option>
+                                @foreach (var t in tables.Where(t => t.IsActive))
+                                {
+                                    <option value="@t.Id.ToString()">@t.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="reg-name">Customer</label>
+                            <input id="reg-name" type="text" placeholder="Name (optional)" maxlength="80" @bind="customerName" />
+                        </div>
                     </div>
-                    <div class="field" style="margin-top:.75rem">
-                        <input type="text" placeholder="Order note" aria-label="Order note" maxlength="500" @bind="orderNotes" />
-                    </div>
-                }
 
-                @if (Error is not null) { <div class="alert alert-error" role="alert">@Error</div> }
+                    @if (ticket.Count == 0)
+                    {
+                        <div class="empty" style="padding:1.5rem .5rem">
+                            <Icon Name="receipt" />
+                            <p>Tap items to add them to the ticket.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <ul class="lines mt-1">
+                            @foreach (var l in ticket)
+                            {
+                                <li>
+                                    <span class="grow">
+                                        <span class="name">@l.Name</span>
+                                        @if (l.ModifiersText is not null) { <span class="mods">@l.ModifiersText</span> }
+                                        @if (l.Notes is not null) { <span class="note">“@l.Notes”</span> }
+                                    </span>
+                                    <span class="stepper">
+                                        <button type="button" class="btn btn-round btn-sm btn-ghost" aria-label="@($"One fewer {l.Name}")" @onclick="() => Qty(l, -1)"><Icon Name="minus" /></button>
+                                        <b>@l.Quantity</b>
+                                        <button type="button" class="btn btn-round btn-sm btn-ghost" aria-label="@($"One more {l.Name}")" @onclick="() => Qty(l, 1)"><Icon Name="plus" /></button>
+                                    </span>
+                                    <span class="amount" style="min-width:4.5rem;text-align:right">@Money.Format(l.UnitPriceCents * l.Quantity, Restaurant.Currency)</span>
+                                </li>
+                            }
+                        </ul>
+                        <div class="totals">
+                            <div><span>Subtotal</span><span>@Money.Format(Subtotal, Restaurant.Currency)</span></div>
+                            <div><span>Tax (@Restaurant.TaxRatePercent.ToString("0.###", CultureInfo.InvariantCulture)%)</span><span>@Money.Format(Money.Tax(Subtotal, Restaurant.TaxRatePercent), Restaurant.Currency)</span></div>
+                            <div class="total"><span>Total</span><span>@Money.Format(Total, Restaurant.Currency)</span></div>
+                        </div>
+                        <div class="field mt-2">
+                            <input type="text" placeholder="Note for the kitchen (optional)" aria-label="Order note" maxlength="500" @bind="orderNotes" />
+                        </div>
+                    }
 
-                <div class="row">
-                    <button type="button" class="btn" disabled="@(ticket.Count == 0)" @onclick="() => ticket.Clear()">Clear</button>
-                    <button type="button" class="btn btn-primary grow" disabled="@(ticket.Count == 0 || placing)" @onclick="Place">Send to kitchen</button>
+                    @if (Error is not null) { <div class="alert alert-error mt-2" role="alert"><Icon Name="alert" /><span>@Error</span></div> }
+                </div>
+                <div class="card-foot">
+                    <button type="button" class="btn btn-primary btn-lg btn-block" disabled="@(ticket.Count == 0 || placing)" @onclick="Place">
+                        @if (placing) { <span class="spinner sm"></span> } else { <Icon Name="kitchen" /> }
+                        Send to kitchen@(ticket.Count > 0 ? $" · {Money.Format(Total, Restaurant.Currency)}" : "")
+                    </button>
                 </div>
             }
-        </div>
+        </aside>
     </div>
+
+    @if (placed is null && ticket.Count > 0)
+    {
+        <div class="ticket-bar">
+            <button type="button" class="btn btn-dark btn-lg btn-block" @onclick="ShowTicket">
+                <span class="grow" style="text-align:left">View ticket · @ticket.Sum(l => l.Quantity) item@(ticket.Sum(l => l.Quantity) == 1 ? "" : "s")</span>
+                <span class="num">@Money.Format(Total, Restaurant.Currency)</span>
+            </button>
+        </div>
+    }
 
     @if (selected is not null)
     {
@@ -151,6 +206,12 @@ else
             : menu.SelectMany(c => c.Items).Where(i => i.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private long Subtotal => ticket.Sum(l => l.UnitPriceCents * l.Quantity);
+    private long Total => Subtotal + (Restaurant is null ? 0 : Money.Tax(Subtotal, Restaurant.TaxRatePercent));
+
+    private ElementReference ticketRef;
+
+    // On a phone the ticket is below the items: focusing it scrolls it into view.
+    private async Task ShowTicket() => await ticketRef.FocusAsync();
 
     private void Tap(MenuItem item)
     {

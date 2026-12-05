@@ -6,11 +6,14 @@
 
 <PageTitle>Sign-in didn't work</PageTitle>
 
-<div class="wrap page">
+<div class="auth">
     <div class="auth-box card">
-        <h1>@Headline</h1>
-        <p class="muted">@Detail</p>
-        <a class="btn btn-primary btn-block" href="@($"pos/customer/signin?returnUrl={Uri.EscapeDataString(Back)}")">Sign in with qrbound</a>
+        <div class="card-body">
+            <div class="auth-mark"><Icon Name="@(Reason == "access_pending" ? "clock" : "alert")" /></div>
+            <h1>@Headline</h1>
+            <p class="lead">@Detail</p>
+            <a class="btn btn-primary btn-lg btn-block" href="@($"pos/customer/signin?returnUrl={Uri.EscapeDataString(Back)}")"><Icon Name="qr" /> Sign in with qrbound</a>
+        </div>
     </div>
 </div>
 

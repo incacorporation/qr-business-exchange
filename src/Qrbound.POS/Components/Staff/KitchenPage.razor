@@ -11,37 +11,58 @@
 
 <PageTitle>Kitchen · @(Restaurant?.Name ?? "POS")</PageTitle>
 
-@if (!Loaded) { <span class="spinner" role="status" aria-label="Loading"></span> }
-else if (Restaurant is null) { <p>Restaurant not found. <a href="pos">All restaurants</a></p> }
+@if (!Loaded) { <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div> }
+else if (Restaurant is null) { <NotFound /> }
 else
 {
     <StaffNav Restaurant="Restaurant" />
-    @if (Error is not null) { <div class="alert alert-error" role="alert">@Error</div> }
+
+    <div class="page-head">
+        <div>
+            <h2>Kitchen</h2>
+            <p>Updates live as orders are placed and paid. Tickets older than @((int)LateAfter.TotalMinutes) minutes are flagged.</p>
+        </div>
+    </div>
+
+    @if (Error is not null) { <div class="alert alert-error mb-2" role="alert"><Icon Name="alert" /><span>@Error</span></div> }
 
     <div class="kds">
-        @foreach (var (status, title, next, action) in Columns)
+        @foreach (var (status, title, next, action, color) in Columns)
         {
             var list = tickets.Where(t => t.Status == status).ToList();
             <section class="kds-col" aria-label="@title">
-                <h2>@title <span class="badge">@list.Count</span></h2>
+                <header>
+                    <h2><span class="dot" style="background:@color"></span>@title</h2>
+                    <span class="count">@list.Count</span>
+                </header>
+                @if (list.Count == 0)
+                {
+                    <div class="kds-empty">No tickets</div>
+                }
                 @foreach (var o in list)
                 {
-                    var age = UtcNow - (o.SentToKitchenAt ?? o.CreatedAt);
-                    <article class="ticket-card @(status != OrderStatus.Ready && age > LateAfter ? "late" : null)">
+                    var since = o.SentToKitchenAt ?? o.CreatedAt;
+                    var late = status != OrderStatus.Ready && UtcNow - since > LateAfter;
+                    <article class="ticket-card state-@status.ToString().ToLowerInvariant() @(late ? "late" : null)">
                         <div class="head">
-                            <span class="no num">#@o.Number</span>
-                            <b>@PosUi.Where(o)</b>
-                            <span class="small muted num">@PosUi.Ago(o.SentToKitchenAt ?? o.CreatedAt, UtcNow)</span>
+                            <div>
+                                <div class="no num">#@o.Number</div>
+                                @if (o.CustomerName is not null) { <div class="small muted mt-1">@o.CustomerName</div> }
+                            </div>
+                            <div class="right">
+                                <div class="where">@PosUi.Where(o)</div>
+                                <div class="age"><Icon Name="clock" CssClass="xsmall" /> @PosUi.Ago(since, UtcNow)</div>
+                            </div>
                         </div>
-                        @if (o.CustomerName is not null) { <div class="small">@o.CustomerName</div> }
                         <OrderLinesView Order="o" ShowPrices="false" />
-                        <div class="row" style="margin-top:.5rem">
+                        <div class="foot">
                             <span class="@PosUi.PaymentBadge(o.PaymentStatus)">@PosUi.PaymentLabel(o)</span>
+                            <span class="grow"></span>
                             @if (status != OrderStatus.New)
                             {
-                                <button type="button" class="btn btn-sm" aria-label="@($"Move order {o.Number} back")" @onclick="() => Move(o, Back(status))">↩</button>
+                                <button type="button" class="btn btn-sm btn-icon" title="Move back" aria-label="@($"Move order {o.Number} back")" @onclick="() => Move(o, Back(status))"><Icon Name="back" /></button>
                             }
-                            <button type="button" class="btn btn-sm btn-primary grow" @onclick="() => Move(o, next)">@action</button>
+                            <button type="button" class="btn btn-sm btn-primary" @onclick="() => Move(o, next)">@action</button>
                         </div>
                     </article>
                 }
@@ -53,11 +74,11 @@ else
 @code {
     private static readonly TimeSpan LateAfter = TimeSpan.FromMinutes(20);
 
-    private static readonly (OrderStatus Status, string Title, OrderStatus Next, string Action)[] Columns =
+    private static readonly (OrderStatus Status, string Title, OrderStatus Next, string Action, string Color)[] Columns =
     [
-        (OrderStatus.New, "New", OrderStatus.Preparing, "Start"),
-        (OrderStatus.Preparing, "Preparing", OrderStatus.Ready, "Ready"),
-        (OrderStatus.Ready, "Ready", OrderStatus.Completed, "Served")
+        (OrderStatus.New, "New", OrderStatus.Preparing, "Start", "var(--info)"),
+        (OrderStatus.Preparing, "Preparing", OrderStatus.Ready, "Mark ready", "var(--warn)"),
+        (OrderStatus.Ready, "Ready to serve", OrderStatus.Completed, "Served", "var(--brand)")
     ];
 
     private List<Order> tickets = new();

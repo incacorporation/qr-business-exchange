@@ -2,31 +2,35 @@
 
 @* The customer picks a tip: a suggested percentage, their own amount, or none. *@
 
-<div>
-    <label>Add a tip?</label>
+<div role="group" aria-labelledby="tip-label">
+    <div class="label" id="tip-label">Add a tip</div>
     <div class="tips">
-        <button type="button" class="btn @(mode == "none" ? "on" : null)" @onclick="@(() => Choose("none", 0))">None</button>
+        <button type="button" class="btn @(mode == "none" ? "is-on" : null)" aria-pressed="@(mode == "none" ? "true" : "false")" @onclick="@(() => Choose("none", 0))">No tip</button>
         @foreach (var p in Percentages.Take(AllowCustom ? 2 : 3))
         {
             var cents = QrPaymentInfo.TipFor(BillCents, p);
-            <button type="button" class="btn @(mode == $"p{p}" ? "on" : null)" @onclick="@(() => Choose($"p{p}", cents))">
+            var on = mode == $"p{p}";
+            <button type="button" class="btn @(on ? "is-on" : null)" aria-pressed="@(on ? "true" : "false")" @onclick="@(() => Choose($"p{p}", cents))">
                 @p%<small class="num">@Money.Format(cents, Currency)</small>
             </button>
         }
         @if (AllowCustom)
         {
-            <button type="button" class="btn @(mode == "custom" ? "on" : null)" @onclick="@(() => { mode = "custom"; customError = null; })">Other</button>
+            <button type="button" class="btn @(mode == "custom" ? "is-on" : null)" aria-pressed="@(mode == "custom" ? "true" : "false")" @onclick="@(() => { mode = "custom"; customError = null; })">Other</button>
         }
     </div>
     @if (mode == "custom")
     {
-        <div class="row">
-            <input type="text" inputmode="decimal" placeholder="0.00" aria-label="Tip amount" @bind="customText" @bind:event="oninput" style="max-width:140px" />
+        <div class="row-nowrap">
+            <div class="input-group grow">
+                <span class="addon">@(Currency == "USD" ? "$" : Currency)</span>
+                <input type="text" inputmode="decimal" placeholder="0.00" aria-label="Tip amount" @bind="customText" @bind:event="oninput" />
+            </div>
             <button type="button" class="btn" @onclick="ApplyCustom">Set tip</button>
         </div>
         @if (customError is not null)
         {
-            <div class="hint" style="color:var(--pos-danger)">@customError</div>
+            <div class="field-error">@customError</div>
         }
     }
 </div>

@@ -7,6 +7,43 @@ A restaurant point of sale for Blazor Web Apps (.NET 10, Interactive Server), on
 - **Staff** use the register, a live kitchen screen, today's orders and takings, the menu editor,
   tables with printable QR codes, and restaurant settings. One install runs several restaurants.
 
+## Installing (private GitHub Packages feed)
+
+The package is published privately to the `incacorporation` GitHub Packages feed, next to
+Qrbound.Payments and Qrbound.SignIn, which it brings in as dependencies. Add a `nuget.config`
+next to your solution:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <add key="qrbound" value="https://nuget.pkg.github.com/incacorporation/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+    <packageSource key="qrbound"><package pattern="Qrbound.*" /></packageSource>
+  </packageSourceMapping>
+</configuration>
+```
+
+Give NuGet a GitHub token with `read:packages`, in your user-level NuGet config, never in the
+repository:
+
+```bash
+dotnet nuget add source https://nuget.pkg.github.com/incacorporation/index.json --name qrbound --username <github-user> --password <token>
+```
+
+Then add the package to your Blazor Web App (.NET 10, server):
+
+```bash
+dotnet add package Qrbound.POS --version 0.1.0
+```
+
+To upgrade later, run `dotnet add package Qrbound.POS` again (or change the version in your
+project file). Database changes in a new version are applied at startup by
+`InitializeQrboundPosDatabaseAsync`, unless `ApplyMigrationsOnStartup` is off.
+
 ## Set up
 
 ```csharp
@@ -130,6 +167,33 @@ Staff sign in at `/pos/signin` with a username and password (hashed with ASP.NET
 `PasswordHasher`, locked for 15 minutes after 5 wrong tries), in a cookie of the POS's own scheme. The
 first Owner is created at `/pos/setup` with `QrboundPos:SetupKey`; setup closes once any account exists.
 
+### Staff sign-in with qrbound
+
+The staff sign-in page also shows the **QrboundSignIn** QR code from Qrbound.SignIn: staff scan it
+with their phone and approve with their passkey instead of typing a password. A qrbound account
+signs in only as the staff member who linked it: each person links their own under **My account**
+(`/pos/account`) after signing in once with their password, and owners can unlink it on the Staff
+page. Accounts are never matched by email.
+
+The component runs in the server circuit and exchanges the code with PKCE and no secret, so it
+needs a **public** qrbound application. The server then checks the ID token's signature, issuer,
+audience and lifetime against qrbound's published keys, and sets the staff cookie on a normal
+request through a one-minute, single-use ticket.
+
+```json
+"QrboundPos": {
+  "StaffSignIn": {
+    "Enabled": true,
+    "ClientId": "your-public-client-id",
+    "RedirectUri": "https://your-pos-host/pos/customer/callback",
+    "Category": null
+  }
+}
+```
+
+`ClientId` and `RedirectUri` default to customer sign-in's, which works when that application is
+public. With neither set, the page shows the password form only.
+
 | Role | Can use |
 | --- | --- |
 | Staff | Orders, register, kitchen |
@@ -140,7 +204,7 @@ first Owner is created at `/pos/setup` with `QrboundPos:SetupKey`; setup closes 
 
 | Route | |
 | --- | --- |
-| `/r/{slug}` | Takeaway menu (if the restaurant allows it) |
+| `/r/{slug}` | Take-out menu (if the restaurant allows it) |
 | `/r/{slug}/t/{code}` | A table's menu: what its printed QR code opens |
 | `/r/{slug}/order/{token}` | The customer's order: progress and payment (its owner only) |
 | `/pos/customer/signin`, `/callback`, `/signout` | Customer sign-in with qrbound |
@@ -150,6 +214,7 @@ first Owner is created at `/pos/setup` with `QrboundPos:SetupKey`; setup closes 
 | `/pos/{id}/kitchen` | Kitchen screen |
 | `/pos/{id}/menu`, `/tables`, `/settings` | Managers |
 | `/pos/staff` | Owners |
+| `/pos/account` | Every staff member: link a qrbound account |
 
 Live updates between screens go through an in-process event (`PosEvents`); with several app servers,
 add a backplane.

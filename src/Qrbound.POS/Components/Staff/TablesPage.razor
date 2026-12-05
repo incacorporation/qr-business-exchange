@@ -11,66 +11,79 @@
 
 <PageTitle>Tables · @(Restaurant?.Name ?? "POS")</PageTitle>
 
-@if (!Loaded) { <span class="spinner" role="status" aria-label="Loading"></span> }
-else if (Restaurant is null) { <p>Restaurant not found. <a href="pos">All restaurants</a></p> }
+@if (!Loaded) { <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div> }
+else if (Restaurant is null) { <NotFound /> }
 else
 {
     <StaffNav Restaurant="Restaurant" />
-    @if (Error is not null) { <div class="alert alert-error no-print" role="alert">@Error</div> }
-    @if (Notice is not null) { <div class="alert alert-ok no-print" role="status">@Notice</div> }
 
-    <div class="card no-print" style="margin-bottom:1rem">
-        <div class="row">
-            <label style="margin:0">Add</label>
-            <input type="number" min="1" max="200" style="width:80px" aria-label="How many tables" @bind="addCount" />
-            <span>tables named</span>
-            <input type="text" style="width:140px" aria-label="Table name prefix" maxlength="40" @bind="addPrefix" />
-            <span>starting at</span>
-            <input type="number" min="0" style="width:80px" aria-label="First table number" @bind="addFrom" />
-            <button type="button" class="btn btn-primary" @onclick="Add">Add tables</button>
-            <button type="button" class="btn" style="margin-left:auto" @onclick="Print">Print QR codes</button>
+    <div class="page-head no-print">
+        <div>
+            <h2>Tables &amp; QR codes</h2>
+            <p>Print the codes and put one on each table. Customers scan it with their phone camera to see the menu, order and pay.</p>
         </div>
-        <p class="hint">Print the codes and put one on each table. Customers scan it with their phone camera to see the menu, order and pay. "New code" retires a printed code (for example if one is copied or moved).</p>
+        <div class="actions">
+            <button type="button" class="btn" @onclick="Print"><Icon Name="print" /> Print QR codes</button>
+        </div>
+    </div>
+
+    @if (Error is not null) { <div class="alert alert-error mb-2 no-print" role="alert"><Icon Name="alert" /><span>@Error</span></div> }
+    @if (Notice is not null) { <div class="alert alert-ok mb-2 no-print" role="status"><Icon Name="check" /><span>@Notice</span></div> }
+
+    <div class="card mb-2 no-print">
+        <div class="card-body">
+            <div class="form-grid cols-3">
+                <div class="field"><label for="t-count">How many</label><input id="t-count" type="number" min="1" max="200" @bind="addCount" /></div>
+                <div class="field"><label for="t-prefix">Named</label><input id="t-prefix" type="text" maxlength="40" @bind="addPrefix" /></div>
+                <div class="field"><label for="t-from">Starting at</label><input id="t-from" type="number" min="0" @bind="addFrom" /></div>
+            </div>
+            <div class="row-between mt-1">
+                <p class="hint mt-0">Adds "@addPrefix.Trim() @addFrom" to "@addPrefix.Trim() @(addFrom + Math.Max(addCount, 1) - 1)". "New code" retires a printed code, e.g. if one is copied.</p>
+                <button type="button" class="btn btn-primary" @onclick="Add"><Icon Name="plus" /> Add tables</button>
+            </div>
+        </div>
     </div>
 
     <div class="qr-grid">
         @if (Restaurant.AllowTakeaway)
         {
             <div class="qr-card">
-                <b>Takeaway / counter</b>
-                <div class="qr"><PaymentQrCode Value="@Links.Takeaway(Restaurant)" Title="Takeaway menu QR code" Size="170px" /></div>
-                <div class="small muted">Scan to order · @Restaurant.Name</div>
-                <div class="small no-print" style="word-break:break-all;margin-top:.3rem"><a href="@Links.Takeaway(Restaurant)" target="_blank" rel="noopener">@Links.Takeaway(Restaurant)</a></div>
+                <div class="qr-name">Take Out / Counter</div>
+                <div class="qr"><PaymentQrCode Value="@Links.Takeaway(Restaurant)" Title="Take Out / Counter menu QR code" Size="168px" /></div>
+                <div class="qr-cta">Scan to order · @Restaurant.Name</div>
+                <div class="qr-actions no-print">
+                    <a class="btn btn-sm" href="@Links.Takeaway(Restaurant)" target="_blank" rel="noopener"><Icon Name="external" /> Open</a>
+                </div>
             </div>
         }
         @foreach (var t in tables)
         {
-            <div class="qr-card" style="@(t.IsActive ? null : "opacity:.5")">
+            <div class="qr-card @(t.IsActive ? null : "off")">
                 @if (editing == t.Id)
                 {
-                    <div class="no-print stack" style="text-align:left">
-                        <input type="text" maxlength="60" aria-label="Table name" @bind="editName" />
-                        <label class="check"><input type="checkbox" @bind="editActive" /> Taking orders</label>
+                    <div class="qr-edit no-print stack-sm">
+                        <label for="@($"tn-{t.Id:N}")" class="small">Table name</label>
+                        <input id="@($"tn-{t.Id:N}")" type="text" maxlength="60" @bind="editName" />
+                        <label class="switch"><input type="checkbox" @bind="editActive" /><span class="track"></span> Taking orders</label>
                         <div class="row">
                             <button type="button" class="btn btn-sm btn-primary" @onclick="() => Save(t)">Save</button>
                             <button type="button" class="btn btn-sm" @onclick="() => editing = null">Cancel</button>
-                            <button type="button" class="btn btn-sm btn-danger" @onclick="() => Delete(t)">Delete</button>
+                            <button type="button" class="btn btn-sm btn-danger" style="margin-left:auto" @onclick="() => Delete(t)"><Icon Name="trash" /></button>
                         </div>
                     </div>
                 }
                 else
                 {
-                    <b>@t.Name</b>
-                    @if (!t.IsActive) { <span class="badge">off</span> }
+                    <div class="qr-name">@t.Name @if (!t.IsActive) { <span class="badge plain">off</span> }</div>
                 }
-                <div class="qr"><PaymentQrCode Value="@Links.Table(Restaurant, t)" Title="@($"{t.Name} menu QR code")" Size="170px" /></div>
-                <div class="small muted">Scan to order · @Restaurant.Name</div>
+                <div class="qr"><PaymentQrCode Value="@Links.Table(Restaurant, t)" Title="@($"{t.Name} menu QR code")" Size="168px" /></div>
+                <div class="qr-cta">Scan to order · @Restaurant.Name</div>
                 @if (editing != t.Id)
                 {
-                    <div class="row no-print" style="justify-content:center;margin-top:.4rem">
-                        <button type="button" class="btn btn-sm" @onclick="() => StartEdit(t)">Edit</button>
-                        <button type="button" class="btn btn-sm" @onclick="() => NewCode(t)">New code</button>
-                        <a class="btn btn-sm" href="@Links.Table(Restaurant, t)" target="_blank" rel="noopener">Open</a>
+                    <div class="qr-actions no-print">
+                        <button type="button" class="btn btn-sm" @onclick="() => StartEdit(t)"><Icon Name="edit" /> Edit</button>
+                        <button type="button" class="btn btn-sm" @onclick="() => NewCode(t)"><Icon Name="refresh" /> New code</button>
+                        <a class="btn btn-sm btn-icon" title="Open" href="@Links.Table(Restaurant, t)" target="_blank" rel="noopener"><Icon Name="external" /></a>
                     </div>
                 }
             </div>

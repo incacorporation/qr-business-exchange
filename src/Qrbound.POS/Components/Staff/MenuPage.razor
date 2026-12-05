@@ -8,128 +8,173 @@
 
 <PageTitle>Menu · @(Restaurant?.Name ?? "POS")</PageTitle>
 
-@if (!Loaded) { <span class="spinner" role="status" aria-label="Loading"></span> }
-else if (Restaurant is null) { <p>Restaurant not found. <a href="pos">All restaurants</a></p> }
+@if (!Loaded) { <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div> }
+else if (Restaurant is null) { <NotFound /> }
 else
 {
     <StaffNav Restaurant="Restaurant" />
-    @if (Error is not null) { <div class="alert alert-error" role="alert">@Error</div> }
-    @if (Notice is not null) { <div class="alert alert-ok" role="status">@Notice</div> }
+
+    <div class="page-head">
+        <div>
+            <h2>Menu</h2>
+            <p>What customers see when they scan, and what the register sells.</p>
+        </div>
+        @if (Category is not null && editItem is null)
+        {
+            <div class="actions"><button type="button" class="btn btn-primary" @onclick="NewItem"><Icon Name="plus" /> Add item</button></div>
+        }
+    </div>
+
+    @if (Error is not null) { <div class="alert alert-error mb-2" role="alert"><Icon Name="alert" /><span>@Error</span></div> }
+    @if (Notice is not null) { <div class="alert alert-ok mb-2" role="status"><Icon Name="check" /><span>@Notice</span></div> }
 
     <div class="menu-editor">
         <div class="card">
-            <h2>Categories</h2>
-            <ul class="cat-list">
-                @foreach (var c in categories)
-                {
-                    <li class="@(c.Id == categoryId ? "active" : null)">
-                        <button type="button" class="name" @onclick="() => SelectCategory(c.Id)">
-                            @c.Name @if (!c.IsVisible) { <span class="badge">hidden</span> }
-                            <span class="small muted">(@c.Items.Count)</span>
-                        </button>
-                        <button type="button" class="btn btn-sm" aria-label="@($"Move {c.Name} up")" @onclick="() => MoveCategory(c.Id, -1)">↑</button>
-                        <button type="button" class="btn btn-sm" aria-label="@($"Move {c.Name} down")" @onclick="() => MoveCategory(c.Id, 1)">↓</button>
-                    </li>
-                }
-            </ul>
-
-            <hr style="border:0;border-top:1px solid var(--pos-line);margin:1rem 0" />
-            <h3>@(catEditId is null ? "Add a category" : "Edit category")</h3>
-            <div class="field"><input type="text" placeholder="Name, e.g. Starters" aria-label="Category name" maxlength="80" @bind="catName" /></div>
-            <div class="field"><input type="text" placeholder="Description (optional)" aria-label="Category description" maxlength="300" @bind="catDescription" /></div>
-            <label class="check field"><input type="checkbox" @bind="catVisible" /> Show on the menu</label>
-            <div class="row">
-                <button type="button" class="btn btn-primary" @onclick="SaveCategory">@(catEditId is null ? "Add" : "Save")</button>
-                @if (catEditId is not null)
-                {
-                    <button type="button" class="btn" @onclick="NewCategoryForm">New</button>
-                    <button type="button" class="btn btn-danger" @onclick="DeleteCategory">Delete</button>
-                }
+            <div class="card-head"><h3>Categories</h3><span class="count">@categories.Count</span></div>
+            @if (categories.Count > 0)
+            {
+                <ul class="cat-list">
+                    @foreach (var c in categories)
+                    {
+                        <li class="@(c.Id == categoryId ? "active" : null)">
+                            <button type="button" class="name" @onclick="() => SelectCategory(c.Id)">
+                                <span class="truncate">@c.Name</span>
+                                <span class="count">@c.Items.Count</span>
+                                @if (!c.IsVisible) { <span class="badge plain">hidden</span> }
+                            </button>
+                            <button type="button" class="btn btn-sm btn-icon btn-ghost" title="Move up" aria-label="@($"Move {c.Name} up")" @onclick="() => MoveCategory(c.Id, -1)"><Icon Name="up" /></button>
+                            <button type="button" class="btn btn-sm btn-icon btn-ghost" title="Move down" aria-label="@($"Move {c.Name} down")" @onclick="() => MoveCategory(c.Id, 1)"><Icon Name="down" /></button>
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="card-body" style="border-top:1px solid var(--line)">
+                <h4 class="mb-1">@(catEditId is null ? "Add a category" : "Edit category")</h4>
+                <div class="field"><input type="text" placeholder="Name, e.g. Starters" aria-label="Category name" maxlength="80" @bind="catName" /></div>
+                <div class="field"><input type="text" placeholder="Description (optional)" aria-label="Category description" maxlength="300" @bind="catDescription" /></div>
+                <label class="switch field"><input type="checkbox" @bind="catVisible" /><span class="track"></span> Show on the menu</label>
+                <div class="row">
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="SaveCategory">@(catEditId is null ? "Add category" : "Save")</button>
+                    @if (catEditId is not null)
+                    {
+                        <button type="button" class="btn btn-sm" @onclick="NewCategoryForm">New</button>
+                        <button type="button" class="btn btn-sm btn-danger" @onclick="DeleteCategory"><Icon Name="trash" /> Delete</button>
+                    }
+                </div>
             </div>
         </div>
 
         <div>
             @if (Category is null)
             {
-                <div class="card"><p class="muted">Add a category to start the menu.</p></div>
+                <div class="card">
+                    <div class="empty"><Icon Name="menu" /><h3>Start the menu</h3><p>Add a category such as Starters, Mains or Drinks.</p></div>
+                </div>
             }
             else if (editItem is null)
             {
                 <div class="card">
-                    <div class="row"><h2 class="grow">@Category.Name</h2><button type="button" class="btn btn-primary" @onclick="NewItem">Add item</button></div>
-                    @if (Category.Items.Count == 0) { <p class="muted">No items in this category yet.</p> }
-                    <table class="grid">
-                        <tbody>
-                            @foreach (var i in Category.Items)
-                            {
-                                <tr>
-                                    <td>
-                                        <b>@i.Name</b>
-                                        @if (i.ModifierGroups.Count > 0) { <span class="small muted"> · @string.Join(", ", i.ModifierGroups.Select(g => g.Name))</span> }
-                                        @if (i.Description is not null) { <div class="small muted">@i.Description</div> }
-                                    </td>
-                                    <td class="num right">@Money.Format(i.PriceCents, Restaurant.Currency)</td>
-                                    <td><label class="check"><input type="checkbox" checked="@i.IsAvailable" @onchange="e => SetAvailable(i, e)" /> Available</label></td>
-                                    <td class="right" style="white-space:nowrap">
-                                        <button type="button" class="btn btn-sm" aria-label="@($"Move {i.Name} up")" @onclick="() => MoveItem(i.Id, -1)">↑</button>
-                                        <button type="button" class="btn btn-sm" aria-label="@($"Move {i.Name} down")" @onclick="() => MoveItem(i.Id, 1)">↓</button>
-                                        <button type="button" class="btn btn-sm" @onclick="() => EditItem(i)">Edit</button>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
+                    <div class="card-head">
+                        <div>
+                            <h3>@Category.Name</h3>
+                            <p>@Category.Items.Count item@(Category.Items.Count == 1 ? "" : "s")@(Category.IsVisible ? "" : " · hidden from customers")</p>
+                        </div>
+                    </div>
+                    @if (Category.Items.Count == 0)
+                    {
+                        <div class="empty">
+                            <Icon Name="utensils" />
+                            <h3>No items yet</h3>
+                            <button type="button" class="btn btn-primary mt-2" @onclick="NewItem"><Icon Name="plus" /> Add the first item</button>
+                        </div>
+                    }
+                    @foreach (var i in Category.Items)
+                    {
+                        <div class="item-row">
+                            @if (i.ImageUrl is not null) { <img class="thumb" src="@i.ImageUrl" alt="" loading="lazy" /> }
+                            else { <span class="thumb"><Icon Name="utensils" /></span> }
+                            <div class="info">
+                                <b class="truncate">@i.Name</b>
+                                <div class="xsmall muted truncate">
+                                    @(i.ModifierGroups.Count > 0 ? string.Join(" · ", i.ModifierGroups.Select(g => g.Name)) : i.Description ?? "No options")
+                                </div>
+                            </div>
+                            <span class="price">@Money.Format(i.PriceCents, Restaurant.Currency)</span>
+                            <div class="tools">
+                                <label class="switch" title="@(i.IsAvailable ? "Available" : "Sold out")">
+                                    <input type="checkbox" checked="@i.IsAvailable" aria-label="@($"{i.Name} available")" @onchange="e => SetAvailable(i, e)" /><span class="track"></span>
+                                    <span class="hide-sm">@(i.IsAvailable ? "On" : "Off")</span>
+                                </label>
+                                <button type="button" class="btn btn-sm btn-icon btn-ghost" title="Move up" aria-label="@($"Move {i.Name} up")" @onclick="() => MoveItem(i.Id, -1)"><Icon Name="up" /></button>
+                                <button type="button" class="btn btn-sm btn-icon btn-ghost" title="Move down" aria-label="@($"Move {i.Name} down")" @onclick="() => MoveItem(i.Id, 1)"><Icon Name="down" /></button>
+                                <button type="button" class="btn btn-sm" @onclick="() => EditItem(i)"><Icon Name="edit" /> Edit</button>
+                            </div>
+                        </div>
+                    }
                 </div>
             }
             else
             {
                 <div class="card">
-                    <h2>@(isNewItem ? "New item" : $"Edit {editItem.Name}")</h2>
-                    <div class="row" style="align-items:flex-start">
-                        <div class="field grow"><label for="i-name">Name</label><input id="i-name" type="text" maxlength="120" @bind="editItem.Name" /></div>
-                        <div class="field" style="width:140px"><label for="i-price">Price</label><input id="i-price" type="text" inputmode="decimal" @bind="priceText" /></div>
-                        <div class="field" style="width:200px">
-                            <label for="i-cat">Category</label>
-                            <select id="i-cat" @bind="itemCategoryText">
-                                @foreach (var c in categories) { <option value="@c.Id.ToString()">@c.Name</option> }
-                            </select>
-                        </div>
+                    <div class="card-head">
+                        <h3>@(isNewItem ? "New item" : $"Edit {editItem.Name}")</h3>
+                        <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Close" @onclick="() => editItem = null"><Icon Name="x" /></button>
                     </div>
-                    <div class="field"><label for="i-desc">Description</label><textarea id="i-desc" maxlength="500" @bind="editItem.Description"></textarea></div>
-                    <div class="field"><label for="i-img">Picture URL <span class="muted small">(optional)</span></label><input id="i-img" type="url" maxlength="500" @bind="editItem.ImageUrl" /></div>
-                    <label class="check field"><input type="checkbox" @bind="editItem.IsAvailable" /> Available to order</label>
-
-                    <h3 style="margin-top:1rem">Options</h3>
-                    <p class="hint">E.g. "Size" (choose 1 of Small / Large +1.00) or "Extras" (up to 3).</p>
-                    @foreach (var g in groups)
-                    {
-                        <div class="card" style="margin-bottom:.6rem;box-shadow:none">
-                            <div class="row">
-                                <input type="text" class="grow" style="width:auto" placeholder="Group name, e.g. Size" aria-label="Option group name" maxlength="80" @bind="g.Name" />
-                                <label class="small" style="margin:0">Choose at least <input type="number" min="0" max="20" style="width:64px" @bind="g.MinSelect" /></label>
-                                <label class="small" style="margin:0">at most <input type="number" min="1" max="20" style="width:64px" @bind="g.MaxSelect" /></label>
-                                <button type="button" class="btn btn-sm btn-danger" @onclick="() => groups.Remove(g)">Remove group</button>
+                    <div class="card-body">
+                        <div class="form-grid cols-3">
+                            <div class="field span-all"><label for="i-name">Name</label><input id="i-name" type="text" maxlength="120" @bind="editItem.Name" /></div>
+                            <div class="field">
+                                <label for="i-price">Price</label>
+                                <div class="input-group"><span class="addon">@(Restaurant.Currency == "USD" ? "$" : Restaurant.Currency)</span><input id="i-price" type="text" inputmode="decimal" placeholder="0.00" @bind="priceText" /></div>
                             </div>
-                            @foreach (var m in g.Choices)
-                            {
-                                <div class="row" style="margin-top:.4rem">
-                                    <input type="text" class="grow" style="width:auto" placeholder="Choice" aria-label="Choice name" maxlength="80" @bind="m.Name" />
-                                    <input type="text" inputmode="decimal" style="width:110px" placeholder="+0.00" aria-label="Extra price" @bind="m.PriceText" />
-                                    <button type="button" class="btn btn-sm" aria-label="Remove choice" @onclick="() => g.Choices.Remove(m)">×</button>
-                                </div>
-                            }
-                            <button type="button" class="btn btn-sm" style="margin-top:.4rem" @onclick="() => g.Choices.Add(new ChoiceForm())">Add choice</button>
+                            <div class="field span-2">
+                                <label for="i-cat">Category</label>
+                                <select id="i-cat" @bind="itemCategoryText">
+                                    @foreach (var c in categories) { <option value="@c.Id.ToString()">@c.Name</option> }
+                                </select>
+                            </div>
+                            <div class="field span-all"><label for="i-desc">Description</label><textarea id="i-desc" maxlength="500" placeholder="What's in it, how it's made" @bind="editItem.Description"></textarea></div>
+                            <div class="field span-all"><label for="i-img">Picture URL <span class="muted small">(optional)</span></label><input id="i-img" type="url" maxlength="500" placeholder="https://" @bind="editItem.ImageUrl" /></div>
                         </div>
-                    }
-                    <button type="button" class="btn btn-sm" @onclick="AddGroup">Add option group</button>
+                        <label class="switch field"><input type="checkbox" @bind="editItem.IsAvailable" /><span class="track"></span> Available to order</label>
 
-                    <div class="row" style="margin-top:1.25rem">
-                        <button type="button" class="btn btn-primary" @onclick="SaveItem">Save item</button>
-                        <button type="button" class="btn" @onclick="() => editItem = null">Cancel</button>
-                        @if (!isNewItem)
+                        <hr />
+                        <div class="row-between mb-1">
+                            <div>
+                                <h3>Options</h3>
+                                <p class="hint mt-0">E.g. "Size" (choose 1 of Small / Large +1.00) or "Extras" (up to 3).</p>
+                            </div>
+                            <button type="button" class="btn btn-sm" @onclick="AddGroup"><Icon Name="plus" /> Option group</button>
+                        </div>
+                        @foreach (var g in groups)
                         {
-                            <button type="button" class="btn btn-danger" style="margin-left:auto" @onclick="ArchiveItem">Remove from menu</button>
+                            <div class="group-card">
+                                <div class="group-grid">
+                                    <div class="span-name"><label class="small">Group name</label><input type="text" placeholder="e.g. Size" maxlength="80" @bind="g.Name" /></div>
+                                    <div><label class="small">At least</label><input type="number" min="0" max="20" @bind="g.MinSelect" /></div>
+                                    <div><label class="small">At most</label><input type="number" min="1" max="20" @bind="g.MaxSelect" /></div>
+                                    <button type="button" class="btn btn-danger btn-icon" title="Remove group" aria-label="Remove option group" @onclick="() => groups.Remove(g)"><Icon Name="trash" /></button>
+                                </div>
+                                @foreach (var m in g.Choices)
+                                {
+                                    <div class="choice-row">
+                                        <input type="text" placeholder="Choice" aria-label="Choice name" maxlength="80" @bind="m.Name" />
+                                        <input type="text" inputmode="decimal" placeholder="+0.00" aria-label="Extra price" @bind="m.PriceText" />
+                                        <button type="button" class="btn btn-icon btn-ghost" aria-label="Remove choice" @onclick="() => g.Choices.Remove(m)"><Icon Name="x" /></button>
+                                    </div>
+                                }
+                                <button type="button" class="btn btn-sm btn-ghost mt-1" @onclick="() => g.Choices.Add(new ChoiceForm())"><Icon Name="plus" /> Add choice</button>
+                            </div>
                         }
+
+                        <div class="form-actions">
+                            <button type="button" class="btn btn-primary" @onclick="SaveItem"><Icon Name="check" /> Save item</button>
+                            <button type="button" class="btn" @onclick="() => editItem = null">Cancel</button>
+                            @if (!isNewItem)
+                            {
+                                <button type="button" class="btn btn-danger push" @onclick="ArchiveItem"><Icon Name="trash" /> Remove from menu</button>
+                            }
+                        </div>
                     </div>
                 </div>
             }

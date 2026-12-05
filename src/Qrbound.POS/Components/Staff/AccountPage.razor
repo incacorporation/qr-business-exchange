@@ -1,0 +1,132 @@
+@page "/pos/account"
+@namespace Qrbound.POS.Components.Staff
+@layout PosStaffLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = QrboundPosDefaults.StaffPolicy)]
+@using System.Security.Claims
+@using Qrbound.SignIn
+@inject StaffService Staff
+@inject StaffQrboundSignIn QrSignIn
+
+@* The signed-in staff member's own account: link a qrbound account to sign in by QR code. *@
+
+<PageTitle>My account · POS</PageTitle>
+
+<div class="page-head">
+    <div>
+        <a class="small muted" href="pos"><Icon Name="back" CssClass="xsmall" /> All restaurants</a>
+        <h1 class="mt-1">My account</h1>
+    </div>
+</div>
+
+@if (me is null)
+{
+    <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div>
+}
+else
+{
+    @if (error is not null) { <div class="alert alert-error mb-2" role="alert"><Icon Name="alert" /><span>@error</span></div> }
+    @if (notice is not null) { <div class="alert alert-ok mb-2" role="status"><Icon Name="check" /><span>@notice</span></div> }
+
+    <div class="split">
+        <div class="card">
+            <div class="card-head">
+                <div class="row-nowrap">
+                    <span class="pos-avatar" style="width:44px;height:44px;font-size:1rem;background:var(--brand-50);color:var(--brand-700)">@me.DisplayName[..1].ToUpperInvariant()</span>
+                    <div>
+                        <h2>@me.DisplayName</h2>
+                        <p>@me.UserName · @me.Role</p>
+                    </div>
+                </div>
+            </div>
+            <section class="settings-section">
+                <header>
+                    <h3>Sign in with qrbound</h3>
+                    <p>Scan a QR code with your phone instead of typing your password.</p>
+                </header>
+                <div>
+                    @if (!QrSignIn.Enabled)
+                    {
+                        <div class="alert alert-info"><Icon Name="info" /><span>Sign-in with qrbound isn't set up for this POS (QrboundPos:StaffSignIn). Ask the owner.</span></div>
+                    }
+                    else if (me.QrboundUserId is not null)
+                    {
+                        <div class="row-between">
+                            <div>
+                                <span class="badge badge-ok">Linked</span>
+                                <div class="mt-1"><b>@(me.QrboundEmail ?? "qrbound account")</b></div>
+                                <div class="xsmall muted">Since @me.QrboundLinkedAt?.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</div>
+                            </div>
+                            <button type="button" class="btn btn-danger" @onclick="Unlink"><Icon Name="x" /> Unlink</button>
+                        </div>
+                    }
+                    else if (!linking)
+                    {
+                        <p class="muted mb-2">Not linked yet.</p>
+                        <button type="button" class="btn btn-primary" @onclick="() => { linking = true; error = null; }"><Icon Name="qr" /> Link my qrbound account</button>
+                    }
+                    else
+                    {
+                        <p class="small muted mb-2">Scan this with your phone and approve it with your passkey. The qrbound account you approve with is the one that will sign you in here.</p>
+                        <div class="qr-signin">
+                            <QrboundSignIn @key="attempt" Category="@QrSignIn.Category" ShowRedirectFallback="false" AutoRenewCount="3" OnSignedIn="LinkAsync" />
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-block mt-1" @onclick="() => linking = false">Cancel</button>
+                    }
+                </div>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private StaffMember? me;
+    private Guid myId;
+    private bool linking;
+    private int attempt;
+    private string? error;
+    private string? notice;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = AuthState is null ? null : (await AuthState).User;
+        if (Guid.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out myId))
+        {
+            me = await Staff.GetAsync(myId);
+        }
+    }
+
+    private async Task LinkAsync(QrboundSignInResult result)
+    {
+        error = notice = null;
+        try
+        {
+            var identity = await QrSignIn.VerifyAsync(result);
+            await Staff.LinkQrboundAsync(myId, identity.Subject, identity.Email);
+            notice = $"Linked. Next time, sign in by scanning the QR code with {identity.Email ?? "your qrbound account"}.";
+            linking = false;
+        }
+        catch (PosException ex)
+        {
+            error = ex.Message;
+            attempt++; // fresh QR code
+        }
+        catch (HttpRequestException)
+        {
+            error = "qrbound can't be reached right now. Try again in a moment.";
+            attempt++;
+        }
+
+        me = await Staff.GetAsync(myId);
+    }
+
+    private async Task Unlink()
+    {
+        error = null;
+        await Staff.UnlinkQrboundAsync(myId);
+        me = await Staff.GetAsync(myId);
+        notice = "Unlinked. Sign in with your username and password.";
+    }
+}

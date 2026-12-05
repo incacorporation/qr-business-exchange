@@ -8,50 +8,107 @@
 
 <PageTitle>Restaurants · POS</PageTitle>
 
-<h1>Restaurants</h1>
+<div class="page-head">
+    <div>
+        <h1>Restaurants</h1>
+        <p>Pick a restaurant to run its register, kitchen and orders.</p>
+    </div>
+</div>
 
 @if (restaurants is null)
 {
-    <span class="spinner" role="status" aria-label="Loading"></span>
+    <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div>
 }
 else
 {
-    @if (restaurants.Count == 0)
-    {
-        <p class="muted">No restaurants yet.</p>
-    }
-    <div class="stats">
-        @foreach (var r in restaurants)
-        {
-            <a class="stat" href="@($"pos/{r.Id}")" style="text-decoration:none;color:inherit">
-                <b style="font-size:1.1rem">@r.Name</b>
-                <span>/r/@r.Slug · @(r.OnlineOrderingOpen ? "taking orders" : "phone orders off")@(r.QrboundBusinessId is null ? " · card payments not set up" : "")</span>
-            </a>
-        }
-    </div>
-
-    <AuthorizeView Policy="@QrboundPosDefaults.OwnerPolicy">
-        <div class="card" style="max-width:460px">
-            <h2>Add a restaurant</h2>
-            @if (error is not null) { <div class="alert alert-error">@error</div> }
-            <div class="field">
-                <label for="new-name">Name</label>
-                <input id="new-name" type="text" maxlength="120" @bind="newName" />
-            </div>
-            <button type="button" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(newName)" @onclick="Create">Add restaurant</button>
+    <div class="split">
+        <div>
+            @if (restaurants.Count == 0)
+            {
+                <div class="card">
+                    <div class="empty">
+                        <Icon Name="store" />
+                        <h3>No restaurants yet</h3>
+                        <p>An owner can add the first one.</p>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="tile-grid">
+                    @foreach (var r in restaurants)
+                    {
+                        <a class="card place-card" href="@($"pos/{r.Id}")">
+                            <div class="row-nowrap">
+                                <span class="mark">@r.Name[..1].ToUpperInvariant()</span>
+                                <div class="grow">
+                                    <h2 class="truncate">@r.Name</h2>
+                                    <div class="muted small truncate">/r/@r.Slug</div>
+                                </div>
+                            </div>
+                            <div class="meta">
+                                @if (r.OnlineOrderingOpen)
+                                {
+                                    <span class="badge badge-ok">Taking phone orders</span>
+                                }
+                                else
+                                {
+                                    <span class="badge">Phone orders off</span>
+                                }
+                                @if (r.QrboundBusinessId is null)
+                                {
+                                    <span class="badge badge-warn">Card payments not set up</span>
+                                }
+                            </div>
+                        </a>
+                    }
+                </div>
+            }
         </div>
-    </AuthorizeView>
+
+        <AuthorizeView Policy="@QrboundPosDefaults.OwnerPolicy">
+            <div class="card">
+                <div class="card-head">
+                    <div>
+                        <h2>Add a restaurant</h2>
+                        <p>You'll set its menu, tables and payments next.</p>
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (error is not null)
+                    {
+                        <div class="alert alert-error mb-2" role="alert"><Icon Name="alert" /><span>@error</span></div>
+                    }
+                    <div class="field">
+                        <label for="new-name">Name</label>
+                        <input id="new-name" type="text" maxlength="120" placeholder="e.g. La Michoacana Main St" @bind="newName" @bind:event="oninput" />
+                    </div>
+                    <button type="button" class="btn btn-primary btn-block" disabled="@(string.IsNullOrWhiteSpace(newName) || busy)" @onclick="Create">
+                        <Icon Name="plus" /> Add restaurant
+                    </button>
+                </div>
+            </div>
+        </AuthorizeView>
+    </div>
 }
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
     private List<Restaurant>? restaurants;
     private string? newName;
     private string? error;
+    private bool busy;
 
     protected override async Task OnInitializedAsync() => restaurants = await Restaurants.ListAsync();
 
     private async Task Create()
     {
+        // Only owners see the form; check again here all the same.
+        var user = AuthState is null ? null : (await AuthState).User;
+        if (user?.IsInRole(nameof(StaffRole.Owner)) != true) return;
+
+        busy = true;
         try
         {
             var r = await Restaurants.CreateAsync(newName!);
@@ -60,6 +117,10 @@ else
         catch (PosException ex)
         {
             error = ex.Message;
+        }
+        finally
+        {
+            busy = false;
         }
     }
 }

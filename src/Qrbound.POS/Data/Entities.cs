@@ -32,7 +32,7 @@ public class Restaurant
     /// </summary>
     public bool PayBeforeKitchen { get; set; } = true;
 
-    /// <summary>Customers ordering without a table (takeaway / pickup at the counter) are accepted.</summary>
+    /// <summary>Customers ordering without a table (take out / pickup at the counter) are accepted.</summary>
     public bool AllowTakeaway { get; set; } = true;
 
     /// <summary>The time zone the restaurant's business day runs in (Windows or IANA ID).</summary>
@@ -292,4 +292,15 @@ public class StaffMember
     public DateTime? LockedUntil { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LastSignInAt { get; set; }
+
+    /// <summary>
+    /// The qrbound account (<c>sub</c>) this staff member signs in with by scanning a QR code. Linked by
+    /// the staff member themselves, while signed in; never matched by email.
+    /// </summary>
+    public string? QrboundUserId { get; set; }
+
+    /// <summary>The linked qrbound account's email, shown so people can tell which account it is.</summary>
+    public string? QrboundEmail { get; set; }
+
+    public DateTime? QrboundLinkedAt { get; set; }
 }

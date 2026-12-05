@@ -17,108 +17,126 @@
 
 <PageTitle>@(order is null ? "Your order" : $"Order {order.Number}")</PageTitle>
 
-<div class="wrap page">
-    @if (loading)
-    {
-        <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div>
-    }
-    else if (order is null || restaurant is null)
-    {
-        <div class="center">
-            <div>
-                <h1>Order not found</h1>
-                <p class="muted">Check the link, or ask a member of staff.</p>
-                @if (customer is not null)
-                {
-                    <p class="small muted">You're signed in as @customer.DisplayName. An order can only be opened by the qrbound account that placed it.</p>
-                }
+@if (loading)
+{
+    <div class="center"><span class="spinner" role="status" aria-label="Loading"></span></div>
+}
+else if (order is null || restaurant is null)
+{
+    <div class="auth">
+        <div class="auth-box card"><div class="card-body center-text">
+            <div class="auth-mark" style="margin-inline:auto"><Icon Name="receipt" /></div>
+            <h1>Order not found</h1>
+            <p class="lead">Check the link, or ask a member of staff.</p>
+            @if (customer is not null)
+            {
+                <p class="small muted">You're signed in as @customer.DisplayName. An order can only be opened by the qrbound account that placed it.</p>
+            }
+        </div></div>
+    </div>
+}
+else
+{
+    var menuLink = $"r/{restaurant.Slug}{(order.Table is { } t ? $"/t/{t.Code}" : "")}";
+    <header class="hero overlap">
+        <div class="wrap">
+            <a class="hero-pill" href="@menuLink"><Icon Name="back" /> Menu</a>
+            <h1 class="mt-2">@restaurant.Name</h1>
+            <div class="hero-meta">
+                <span class="hero-pill"><Icon Name="@(order.Table is null ? "bag" : "pin")" />@PosUi.Where(order)</span>
+                @if (customer is not null) { <span class="hero-pill"><Icon Name="user" />@customer.DisplayName</span> }
             </div>
         </div>
-    }
-    else
-    {
-        <p class="muted small" style="margin-bottom:.25rem">
-            @restaurant.Name · @PosUi.Where(order)
-            @if (customer is not null) { <span> · @customer.DisplayName</span> }
-        </p>
-        <div class="row" style="align-items:flex-end">
-            <div class="grow">
-                <div class="small muted">Order</div>
-                <div class="big-number num">#@order.Number</div>
+    </header>
+
+    <div class="wrap stack" style="padding-bottom:2rem">
+        <div class="card">
+            <div class="order-hero">
+                <div class="grow">
+                    <div class="small muted">Order</div>
+                    <div class="order-number">#@order.Number</div>
+                </div>
+                <span class="@PosUi.StatusBadge(order.Status)">@PosUi.StatusLabel(order.Status)</span>
             </div>
-            <span class="@PosUi.StatusBadge(order.Status)">@PosUi.StatusLabel(order.Status)</span>
+            @if (order.Status != OrderStatus.Cancelled)
+            {
+                var placedDone = order.PaymentStatus == PaymentStatus.Paid || !restaurant.PayBeforeKitchen || order.Source == OrderSource.Register;
+                <div class="progress" aria-hidden="true">
+                    <div class="step @(placedDone ? "done" : "current")"><div class="bar"></div><span>@(order.PaymentStatus == PaymentStatus.Paid ? "Paid" : "Placed")</span></div>
+                    <div class="step @(order.Status >= OrderStatus.Ready ? "done" : order.Status >= OrderStatus.Preparing ? "current" : null)"><div class="bar"></div><span>Preparing</span></div>
+                    <div class="step @(order.Status >= OrderStatus.Ready ? "done" : null)"><div class="bar"></div><span>Ready</span></div>
+                </div>
+            }
+            <div class="status-line @(order.Status == OrderStatus.Ready ? "ready" : null)" aria-live="polite">@Headline()</div>
         </div>
-
-        @if (order.Status != OrderStatus.Cancelled)
-        {
-            <div class="status-steps" aria-hidden="true">
-                <span class="@(order.PaymentStatus == PaymentStatus.Paid || !restaurant.PayBeforeKitchen || order.Source == OrderSource.Register ? "done" : null)">@(order.PaymentStatus == PaymentStatus.Paid ? "Paid" : "Placed")</span>
-                <span class="@(order.Status >= OrderStatus.Preparing ? "done" : null)">Preparing</span>
-                <span class="@(order.Status >= OrderStatus.Ready ? "done" : null)">Ready</span>
-            </div>
-        }
-
-        <p aria-live="polite">@Headline()</p>
 
         @if (order.Status != OrderStatus.Cancelled && order.PaymentStatus != PaymentStatus.Paid)
         {
-            <div class="card stack" style="margin-bottom:1rem">
-                <h2>Pay @Money.Format(order.TotalCents + tipCents, order.Currency)</h2>
-
-                @if (payError is not null)
-                {
-                    <div class="alert alert-error" role="alert">@payError</div>
-                    <button type="button" class="btn" @onclick="StartPayment">Try again</button>
-                }
-                else if (order.PaymentStatus == PaymentStatus.NeedsReview)
-                {
-                    <div class="alert alert-warn">We couldn't confirm an earlier payment for this order. Please ask a member of staff before paying again.</div>
-                }
-                else if (Checkout.Simulated)
-                {
-                    <TipPicker BillCents="order.TotalCents" Currency="@order.Currency" OnChanged="t => tipCents = t" />
-                    <div class="alert alert-warn small">Development mode: payments are simulated and nothing is charged.</div>
-                    <button type="button" class="btn btn-primary btn-block" disabled="@busy" @onclick="Simulate">Simulate payment</button>
-                }
-                else if (paymentId is null || payInfo is null)
-                {
-                    <div class="center" style="min-height:120px"><span class="spinner" role="status" aria-label="Preparing payment"></span></div>
-                }
-                else
-                {
-                    @if (payInfo.TipsEnabled)
+            <div class="card">
+                <div class="card-head">
+                    <h2>Pay</h2>
+                    <b class="num" style="font-size:1.25rem">@Money.Format(order.TotalCents + tipCents, order.Currency)</b>
+                </div>
+                <div class="card-body stack">
+                    @if (payError is not null)
                     {
-                        <TipPicker BillCents="payInfo.AmountCents" Currency="@payInfo.Currency"
-                                   Percentages="@(payInfo.TipPercentages.Count > 0 ? payInfo.TipPercentages : [15, 18, 20])"
-                                   AllowCustom="payInfo.AllowCustomTip" MaxPercent="payInfo.MaxTipPercent" OnChanged="ChooseTip" />
-                        @if (tipError is not null) { <div class="alert alert-error">@tipError</div> }
+                        <div class="alert alert-error" role="alert"><Icon Name="alert" /><span>@payError</span></div>
+                        <button type="button" class="btn btn-block" @onclick="StartPayment"><Icon Name="refresh" /> Try again</button>
                     }
-                    @if (!quoting)
+                    else if (order.PaymentStatus == PaymentStatus.NeedsReview)
                     {
-                        <QrboundPayLink @key="@($"{paymentId}-{quote?.QuoteId}")" PaymentId="paymentId.Value" Quote="quote" OnPaid="OnPaid" />
+                        <div class="alert alert-warn"><Icon Name="alert" /><span>We couldn't confirm an earlier payment for this order. Please ask a member of staff before paying again.</span></div>
+                    }
+                    else if (Checkout.Simulated)
+                    {
+                        <TipPicker BillCents="order.TotalCents" Currency="@order.Currency" OnChanged="t => tipCents = t" />
+                        <div class="alert alert-info small"><Icon Name="info" /><span>Development mode: payments are simulated and nothing is charged.</span></div>
+                        <button type="button" class="btn btn-primary btn-lg btn-block" disabled="@busy" @onclick="Simulate">
+                            @if (busy) { <span class="spinner sm"></span> } else { <Icon Name="card" /> }
+                            Pay @Money.Format(order.TotalCents + tipCents, order.Currency)
+                        </button>
+                    }
+                    else if (paymentId is null || payInfo is null)
+                    {
+                        <div class="center" style="min-height:120px"><span class="spinner" role="status" aria-label="Preparing payment"></span></div>
                     }
                     else
                     {
-                        <div class="center" style="min-height:120px"><span class="spinner" role="status" aria-label="Updating total"></span></div>
+                        @if (payInfo.TipsEnabled)
+                        {
+                            <TipPicker BillCents="payInfo.AmountCents" Currency="@payInfo.Currency"
+                                       Percentages="@(payInfo.TipPercentages.Count > 0 ? payInfo.TipPercentages : [15, 18, 20])"
+                                       AllowCustom="payInfo.AllowCustomTip" MaxPercent="payInfo.MaxTipPercent" OnChanged="ChooseTip" />
+                            @if (tipError is not null) { <div class="alert alert-error"><Icon Name="alert" /><span>@tipError</span></div> }
+                        }
+                        @if (!quoting)
+                        {
+                            <QrboundPayLink @key="@($"{paymentId}-{quote?.QuoteId}")" PaymentId="paymentId.Value" Quote="quote" OnPaid="OnPaid" />
+                        }
+                        else
+                        {
+                            <div class="center" style="min-height:120px"><span class="spinner" role="status" aria-label="Updating total"></span></div>
+                        }
                     }
-                }
+                    <p class="xsmall muted center-text"><Icon Name="lock" CssClass="xsmall" /> Card details go straight to CardPointe's secure form, never to the restaurant.</p>
+                </div>
             </div>
         }
 
         <div class="card">
-            <h2>Your order</h2>
-            <OrderLinesView Order="order" />
-            @if (order.PaymentStatus == PaymentStatus.Paid && order.TransactionId is not null && order.PaymentMethod == PaymentMethod.Qrbound)
-            {
-                <p class="small muted" style="margin-top:.5rem">Card payment reference @order.TransactionId</p>
-            }
+            <div class="card-head"><h2>Your order</h2><span class="xsmall muted">@order.Lines.Sum(l => l.Quantity) item@(order.Lines.Sum(l => l.Quantity) == 1 ? "" : "s")</span></div>
+            <div class="card-body">
+                <OrderLinesView Order="order" />
+                @if (order.PaymentStatus == PaymentStatus.Paid && order.TransactionId is not null && order.PaymentMethod == PaymentMethod.Qrbound)
+                {
+                    <p class="xsmall muted mt-2">Card payment reference @order.TransactionId</p>
+                }
+            </div>
         </div>
 
-        <p style="margin-top:1rem;text-align:center">
-            <a href="@($"r/{restaurant.Slug}{(order.Table is { } t ? $"/t/{t.Code}" : "")}")">Order something else</a>
-        </p>
-    }
-</div>
+        <a class="btn btn-block btn-lg" href="@menuLink"><Icon Name="plus" /> Order something else</a>
+    </div>
+}
 
 @code {
     [Parameter] public string Slug { get; set; } = string.Empty;

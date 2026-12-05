@@ -1,19 +1,35 @@
 @namespace Qrbound.POS.Components.Staff
 
-@* The tabs across the top of a restaurant's staff pages. *@
+@* The restaurant header and its tabs across the top of every restaurant page. The tabs scroll
+   sideways on a phone. *@
 
-<nav class="pos-nav" aria-label="Restaurant">
-    <span class="title">@Restaurant.Name</span>
-    <NavLink href="@($"pos/{Restaurant.Id}")" Match="NavLinkMatch.All">Orders</NavLink>
-    <NavLink href="@($"pos/{Restaurant.Id}/register")">Register</NavLink>
-    <NavLink href="@($"pos/{Restaurant.Id}/kitchen")">Kitchen</NavLink>
-    <AuthorizeView Policy="@QrboundPosDefaults.ManagerPolicy">
-        <NavLink href="@($"pos/{Restaurant.Id}/menu")">Menu</NavLink>
-        <NavLink href="@($"pos/{Restaurant.Id}/tables")">Tables &amp; QR codes</NavLink>
-        <NavLink href="@($"pos/{Restaurant.Id}/settings")">Settings</NavLink>
-    </AuthorizeView>
-    <a href="@($"r/{Restaurant.Slug}")" target="_blank" rel="noopener" style="margin-left:auto">Customer menu ↗</a>
-</nav>
+<div class="pos-subnav">
+    <div class="pos-subnav-head">
+        <div class="grow">
+            <a class="crumb" href="pos"><Icon Name="back" /> All restaurants</a>
+            <h1 class="truncate">@Restaurant.Name</h1>
+        </div>
+        <div class="actions">
+            @if (!Restaurant.OnlineOrderingOpen)
+            {
+                <span class="badge badge-warn hide-sm">Phone orders off</span>
+            }
+            <a class="btn btn-sm" href="@($"r/{Restaurant.Slug}")" target="_blank" rel="noopener">
+                <Icon Name="external" /><span class="hide-sm">Customer menu</span>
+            </a>
+        </div>
+    </div>
+    <nav class="pos-tabs" aria-label="Restaurant sections">
+        <NavLink href="@($"pos/{Restaurant.Id}")" Match="NavLinkMatch.All"><Icon Name="orders" />Orders</NavLink>
+        <NavLink href="@($"pos/{Restaurant.Id}/register")"><Icon Name="register" />Register</NavLink>
+        <NavLink href="@($"pos/{Restaurant.Id}/kitchen")"><Icon Name="kitchen" />Kitchen</NavLink>
+        <AuthorizeView Policy="@QrboundPosDefaults.ManagerPolicy">
+            <NavLink href="@($"pos/{Restaurant.Id}/menu")"><Icon Name="menu" />Menu</NavLink>
+            <NavLink href="@($"pos/{Restaurant.Id}/tables")"><Icon Name="qr" />Tables &amp; QR</NavLink>
+            <NavLink href="@($"pos/{Restaurant.Id}/settings")"><Icon Name="settings" />Settings</NavLink>
+        </AuthorizeView>
+    </nav>
+</div>
 
 @code {
     [Parameter, EditorRequired] public Restaurant Restaurant { get; set; } = default!;

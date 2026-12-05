@@ -22,103 +22,121 @@
 }
 else if (restaurant is null)
 {
-    <div class="page center"><div><h1>Menu not found</h1><p class="muted">Check the QR code, or ask a member of staff.</p></div></div>
+    <div class="auth">
+        <div class="auth-box card"><div class="card-body center-text">
+            <div class="auth-mark" style="margin-inline:auto"><Icon Name="qr" /></div>
+            <h1>Menu not found</h1>
+            <p class="lead mb-0">Check the QR code, or ask a member of staff.</p>
+        </div></div>
+    </div>
 }
 else if (tableMissing)
 {
-    <div class="page center">
-        <div>
+    <div class="auth">
+        <div class="auth-box card"><div class="card-body center-text">
+            <div class="auth-mark" style="margin-inline:auto"><Icon Name="qr" /></div>
             <h1>@restaurant.Name</h1>
-            <p class="muted">This table's QR code isn't in use any more. Please ask a member of staff.</p>
-        </div>
+            <p class="lead mb-0">This table's QR code isn't in use any more. Please ask a member of staff.</p>
+        </div></div>
     </div>
 }
 else
 {
-    <div class="hero">
+    <header class="hero">
         <div class="wrap">
             <div class="hero-title">
-                @if (restaurant.LogoUrl is not null) { <img src="@restaurant.LogoUrl" alt="" /> }
-                <div>
+                @if (restaurant.LogoUrl is not null) { <img class="hero-logo" src="@restaurant.LogoUrl" alt="" /> }
+                else { <span class="hero-logo initial" aria-hidden="true">@restaurant.Name[..1].ToUpperInvariant()</span> }
+                <div class="grow">
                     <h1>@restaurant.Name</h1>
-                    <p class="muted small">@(table is null ? "Takeaway order" : $"Ordering for {table.Name}")</p>
+                    @if (restaurant.Description is not null) { <p class="small mt-1">@restaurant.Description</p> }
                 </div>
             </div>
-            @if (restaurant.Description is not null) { <p class="muted small">@restaurant.Description</p> }
-            @if (customer is not null)
-            {
-                <form method="post" action="@SignOutAction" class="small muted" style="margin:.25rem 0 .5rem">
-                    Signed in with qrbound as <b>@customer.DisplayName</b> ·
-                    <button type="submit" class="pos-link">Not you?</button>
-                </form>
-            }
-            @if (!restaurant.OnlineOrderingOpen)
-            {
-                <div class="alert alert-warn">We aren't taking orders from phones right now. Please ask a member of staff.</div>
-            }
-            else if (table is null && !restaurant.AllowTakeaway)
-            {
-                <div class="alert alert-warn">Scan the QR code on your table to order.</div>
-            }
-            @if (recentOrders.Count > 0)
-            {
-                <p class="small">
-                    Your orders:
-                    @foreach (var r in recentOrders)
-                    {
-                        <a href="@OrderLink(r.Token)" style="margin-right:.6rem">#@r.Number</a>
-                    }
-                </p>
-            }
+            <div class="hero-meta">
+                <span class="hero-pill"><Icon Name="@(table is null ? "bag" : "pin")" />@(table is null ? "Take Out" : table.Name)</span>
+                @if (customer is not null)
+                {
+                    <form method="post" action="@SignOutAction" class="pos-inline">
+                        <span class="hero-pill"><Icon Name="user" />@customer.DisplayName · <button type="submit">Not you?</button></span>
+                    </form>
+                }
+                @foreach (var r in recentOrders.Take(3))
+                {
+                    <a class="hero-pill" href="@OrderLink(r.Token)"><Icon Name="receipt" />Order #@r.Number</a>
+                }
+            </div>
         </div>
-    </div>
+    </header>
+
+    @if (!restaurant.OnlineOrderingOpen || (table is null && !restaurant.AllowTakeaway))
+    {
+        <div class="wrap">
+            <div class="alert alert-warn">
+                <Icon Name="info" />
+                <span>@(!restaurant.OnlineOrderingOpen ? "We aren't taking orders from phones right now. Please ask a member of staff." : "Scan the QR code on your table to order.")</span>
+            </div>
+        </div>
+    }
 
     @if (menu.Count == 0)
     {
-        <div class="page center"><p class="muted">The menu is empty right now.</p></div>
+        <div class="wrap page">
+            <div class="card"><div class="empty"><Icon Name="utensils" /><h3>The menu is empty right now</h3><p>Please ask a member of staff.</p></div></div>
+        </div>
     }
     else
     {
         <nav class="cat-tabs" aria-label="Menu sections">
-            @foreach (var c in menu)
-            {
-                <a href="@($"{Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0]}#cat-{c.Id:N}")">@c.Name</a>
-            }
+            <div class="chips">
+                @foreach (var c in menu)
+                {
+                    <a class="chip" href="@($"{Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0]}#cat-{c.Id:N}")">@c.Name</a>
+                }
+            </div>
         </nav>
         <div class="wrap">
             @foreach (var c in menu)
             {
                 <section class="cat" id="@($"cat-{c.Id:N}")">
-                    <h2>@c.Name</h2>
-                    @if (c.Description is not null) { <p class="muted small">@c.Description</p> }
+                    <header>
+                        <h2>@c.Name</h2>
+                        @if (c.Description is not null) { <p>@c.Description</p> }
+                    </header>
                     <div class="items">
                         @foreach (var item in c.Items)
                         {
                             var inCart = cart.Where(l => l.MenuItemId == item.Id).Sum(l => l.Quantity);
-                            <button type="button" class="item" disabled="@(!CanOrder)" @onclick="() => Open(item)">
-                                <span class="grow">
-                                    <b>@item.Name</b>
-                                    @if (item.Description is not null) { <span class="desc" style="display:block">@item.Description</span> }
-                                    <span class="price num" style="display:block">@Money.Format(item.PriceCents, restaurant.Currency)@(item.ModifierGroups.Any(g => g.Modifiers.Any(m => m.PriceDeltaCents > 0)) ? "+" : "")</span>
+                            <button type="button" class="item" disabled="@(!CanOrder)" @onclick="() => Open(item)"
+                                    aria-label="@($"{item.Name}, {Money.Format(item.PriceCents, restaurant.Currency)}{(inCart > 0 ? $", {inCart} in your order" : "")}")">
+                                <span class="body">
+                                    <span class="name">@item.Name</span>
+                                    @if (item.Description is not null) { <span class="desc">@item.Description</span> }
+                                    <span class="price">@Money.Format(item.PriceCents, restaurant.Currency)@(item.ModifierGroups.Any(g => g.Modifiers.Any(m => m.PriceDeltaCents > 0)) ? "+" : "")</span>
                                 </span>
                                 @if (item.ImageUrl is not null) { <img src="@item.ImageUrl" alt="" loading="lazy" /> }
-                                @if (inCart > 0) { <span class="badge badge-ok in-cart">@inCart</span> }
+                                @if (CanOrder) { <span class="add" aria-hidden="true"><Icon Name="plus" /></span> }
+                                @if (inCart > 0) { <span class="in-cart" aria-hidden="true">@inCart</span> }
                             </button>
                         }
                     </div>
                 </section>
             }
+            <p class="xsmall muted center-text mt-3 mb-2">Prices exclude tax@(restaurant.TaxRatePercent > 0 ? $" ({restaurant.TaxRatePercent.ToString("0.###", CultureInfo.InvariantCulture)}%)" : ""). Payments by qrbound.</p>
         </div>
     }
 
-    @if (cart.Count > 0 && !showCart)
+    @if (cart.Count > 0)
     {
-        <div class="cart-bar">
-            <button type="button" class="btn btn-primary btn-block" @onclick="() => showCart = true">
-                <span>View order · @cart.Sum(l => l.Quantity) item@(cart.Sum(l => l.Quantity) == 1 ? "" : "s")</span>
-                <span class="num">@Money.Format(Subtotal, restaurant.Currency)</span>
-            </button>
-        </div>
+        <div class="cart-spacer" aria-hidden="true"></div>
+        @if (!showCart)
+        {
+            <div class="cart-bar">
+                <button type="button" class="btn btn-primary btn-lg" @onclick="() => showCart = true">
+                    <span class="row-nowrap"><span class="cart-count">@cart.Sum(l => l.Quantity)</span> View your order</span>
+                    <span class="num">@Money.Format(Subtotal, restaurant.Currency)</span>
+                </button>
+            </div>
+        }
     }
 
     @if (selected is not null)
@@ -131,61 +149,70 @@ else
         <div class="sheet-backdrop" @onclick="() => showCart = false">
             <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cart-title" @onclick:stopPropagation="true">
                 <div class="sheet-head">
-                    <h2 id="cart-title">Your order</h2>
-                    <button type="button" class="btn btn-round" aria-label="Close" @onclick="() => showCart = false">×</button>
+                    <div class="grow">
+                        <h2 id="cart-title">Your order</h2>
+                        <p class="muted small mt-1">@restaurant.Name · @(table?.Name ?? "Take Out")</p>
+                    </div>
+                    <button type="button" class="btn btn-round btn-ghost" aria-label="Close" @onclick="() => showCart = false"><Icon Name="x" /></button>
                 </div>
-                <p class="muted small">@restaurant.Name · @(table?.Name ?? "Takeaway")</p>
 
-                <ul class="lines">
-                    @foreach (var l in cart)
+                <div class="sheet-body">
+                    <ul class="lines">
+                        @foreach (var l in cart)
+                        {
+                            <li>
+                                <span class="grow">
+                                    <button type="button" class="pos-link name" style="color:var(--ink);text-align:left" @onclick="() => Edit(l)">@l.Name</button>
+                                    @if (l.ModifiersText is not null) { <span class="mods">@l.ModifiersText</span> }
+                                    @if (l.Notes is not null) { <span class="note">“@l.Notes”</span> }
+                                    <span class="amount small">@Money.Format(l.UnitPriceCents * l.Quantity, restaurant.Currency)</span>
+                                </span>
+                                <span class="stepper">
+                                    <button type="button" class="btn btn-round btn-sm btn-ghost" aria-label="@(l.Quantity == 1 ? $"Remove {l.Name}" : $"One fewer {l.Name}")" @onclick="() => ChangeQty(l, -1)"><Icon Name="@(l.Quantity == 1 ? "trash" : "minus")" /></button>
+                                    <b>@l.Quantity</b>
+                                    <button type="button" class="btn btn-round btn-sm btn-ghost" aria-label="@($"One more {l.Name}")" disabled="@(l.Quantity >= OrderService.MaxQuantity)" @onclick="() => ChangeQty(l, 1)"><Icon Name="plus" /></button>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+
+                    <div class="totals">
+                        <div><span>Subtotal</span><span>@Money.Format(Subtotal, restaurant.Currency)</span></div>
+                        @if (restaurant.TaxRatePercent > 0)
+                        {
+                            <div><span>Tax (@restaurant.TaxRatePercent.ToString("0.###", CultureInfo.InvariantCulture)%)</span><span>@Money.Format(Money.Tax(Subtotal, restaurant.TaxRatePercent), restaurant.Currency)</span></div>
+                        }
+                        <div class="total"><span>Total</span><span>@Money.Format(Subtotal + Money.Tax(Subtotal, restaurant.TaxRatePercent), restaurant.Currency)</span></div>
+                    </div>
+
+                    <div class="field mt-3">
+                        <label for="cust-name">Your name <span class="muted small">(so we can call you)</span></label>
+                        <input id="cust-name" type="text" maxlength="80" autocomplete="given-name" @bind="customerName" />
+                    </div>
+                    <div class="field">
+                        <label for="order-note">Anything we should know? <span class="muted small">(optional)</span></label>
+                        <input id="order-note" type="text" maxlength="500" placeholder="Allergies, timing…" @bind="orderNotes" />
+                    </div>
+
+                    @if (error is not null)
                     {
-                        <li>
-                            <span class="grow">
-                                <button type="button" class="pos-link" style="text-decoration:none;font-weight:600;text-align:left" @onclick="() => Edit(l)">@l.Name</button>
-                                @if (l.ModifiersText is not null) { <span class="mods" style="display:block">@l.ModifiersText</span> }
-                                @if (l.Notes is not null) { <span class="note" style="display:block">“@l.Notes”</span> }
-                                <span class="num small" style="display:block">@Money.Format(l.UnitPriceCents * l.Quantity, restaurant.Currency)</span>
-                            </span>
-                            <span class="row" style="flex-wrap:nowrap">
-                                <button type="button" class="btn btn-round btn-sm" aria-label="@($"One fewer {l.Name}")" @onclick="() => ChangeQty(l, -1)">−</button>
-                                <b class="num">@l.Quantity</b>
-                                <button type="button" class="btn btn-round btn-sm" aria-label="@($"One more {l.Name}")" disabled="@(l.Quantity >= OrderService.MaxQuantity)" @onclick="() => ChangeQty(l, 1)">+</button>
-                            </span>
-                        </li>
+                        <div class="alert alert-error" role="alert"><Icon Name="alert" /><span>@error</span></div>
                     }
-                </ul>
+                </div>
 
-                <div class="totals num">
-                    <div><span>Subtotal</span><span>@Money.Format(Subtotal, restaurant.Currency)</span></div>
-                    @if (restaurant.TaxRatePercent > 0)
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-primary btn-lg btn-block" style="justify-content:space-between" disabled="@(placing || !CanOrder)" @onclick="PlaceOrder">
+                        <span class="row-nowrap">
+                            @if (placing) { <span class="spinner sm"></span> } else { <Icon Name="@(restaurant.PayBeforeKitchen ? "card" : "check")" /> }
+                            @(restaurant.PayBeforeKitchen ? "Continue to payment" : "Place order")
+                        </span>
+                        <span class="num">@Money.Format(Subtotal + Money.Tax(Subtotal, restaurant.TaxRatePercent), restaurant.Currency)</span>
+                    </button>
+                    @if (!restaurant.PayBeforeKitchen)
                     {
-                        <div><span>Tax</span><span>@Money.Format(Money.Tax(Subtotal, restaurant.TaxRatePercent), restaurant.Currency)</span></div>
+                        <p class="hint center-text">Your order goes to the kitchen now. Pay from your phone whenever you're ready.</p>
                     }
-                    <div class="total"><span>Total</span><span>@Money.Format(Subtotal + Money.Tax(Subtotal, restaurant.TaxRatePercent), restaurant.Currency)</span></div>
                 </div>
-
-                <div class="field" style="margin-top:1rem">
-                    <label for="cust-name">Your name <span class="muted small">(so we can call you)</span></label>
-                    <input id="cust-name" type="text" maxlength="80" autocomplete="given-name" @bind="customerName" />
-                </div>
-                <div class="field">
-                    <label for="order-note">Anything we should know? <span class="muted small">(optional)</span></label>
-                    <input id="order-note" type="text" maxlength="500" placeholder="Allergies, timing…" @bind="orderNotes" />
-                </div>
-
-                @if (error is not null)
-                {
-                    <div class="alert alert-error" role="alert">@error</div>
-                }
-
-                <button type="button" class="btn btn-primary btn-block" disabled="@(placing || !CanOrder)" @onclick="PlaceOrder">
-                    @if (placing) { <span class="spinner" style="width:18px;height:18px"></span> }
-                    @(restaurant.PayBeforeKitchen ? "Continue to payment" : "Place order")
-                </button>
-                @if (!restaurant.PayBeforeKitchen)
-                {
-                    <p class="hint" style="text-align:center">Your order goes to the kitchen now. Pay from your phone whenever you're ready.</p>
-                }
             </div>
         </div>
     }

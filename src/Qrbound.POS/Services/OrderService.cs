@@ -9,7 +9,7 @@ public sealed class PlaceOrderRequest
 {
     public Guid RestaurantId { get; set; }
 
-    /// <summary>The table's QR code (customer) or the table picked on the register; null for takeaway.</summary>
+    /// <summary>The table's QR code (customer) or the table picked on the register; null for take out.</summary>
     public Guid? TableId { get; set; }
 
     public OrderSource Source { get; set; }

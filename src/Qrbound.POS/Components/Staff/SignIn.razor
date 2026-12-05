@@ -5,36 +5,59 @@
 @using Microsoft.AspNetCore.Authentication
 @using Microsoft.AspNetCore.Http
 @inject StaffService Staff
+@inject StaffQrboundSignIn QrSignIn
 @inject NavigationManager Nav
 
 @* Static server rendering (no @rendermode): signing in sets a cookie, which needs the HTTP response. *@
 
 <PageTitle>Sign in · POS</PageTitle>
 
-<div class="auth-box card">
-    <h1>Staff sign in</h1>
-    @if (error is not null)
-    {
-        <div class="alert alert-error" role="alert">@error</div>
-    }
-    @if (noStaff)
-    {
-        <div class="alert alert-warn">No staff accounts yet. <a href="pos/setup">Set up the POS</a> first.</div>
-    }
-    <EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" FormName="pos-signin">
-        <DataAnnotationsValidator />
-        <div class="field">
-            <label for="username">Username</label>
-            <InputText id="username" @bind-Value="Input.UserName" autocomplete="username" autofocus />
-            <ValidationMessage For="() => Input.UserName" />
+<div class="auth">
+    <div class="auth-box card @(QrSignIn.Enabled ? "wide" : null)">
+        <div class="auth-split">
+            <div class="card-body">
+                <div class="auth-mark"><Icon Name="lock" /></div>
+                <h1>Staff sign in</h1>
+                <p class="lead">Sign in to run the register, the kitchen and the menu.</p>
+                @if (error is not null)
+                {
+                    <div class="alert alert-error mb-2" role="alert"><Icon Name="alert" /><span>@error</span></div>
+                }
+                @if (QrboundStatus == "expired")
+                {
+                    <div class="alert alert-warn mb-2" role="alert"><Icon Name="clock" /><span>That qrbound sign-in took too long. Scan a new QR code.</span></div>
+                }
+                @if (noStaff)
+                {
+                    <div class="alert alert-info mb-2"><Icon Name="info" /><span>No staff accounts yet. <a href="pos/setup">Set up the POS</a> first.</span></div>
+                }
+                <EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" FormName="pos-signin">
+                    <DataAnnotationsValidator />
+                    <div class="field">
+                        <label for="username">Username</label>
+                        <InputText id="username" @bind-Value="Input.UserName" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus />
+                        <ValidationMessage For="() => Input.UserName" />
+                    </div>
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
+                        <ValidationMessage For="() => Input.Password" />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block mt-1">Sign in</button>
+                </EditForm>
+            </div>
+
+            @if (QrSignIn.Enabled)
+            {
+                <div class="card-body auth-qr">
+                    <div class="auth-or" aria-hidden="true"><span>or</span></div>
+                    <h2><Icon Name="qr" /> Sign in with qrbound</h2>
+                    <p class="hint mt-1 mb-2">Scan with your phone and approve with your passkey. Link your qrbound account first under <b>My account</b>.</p>
+                    <QrboundStaffSignIn @rendermode="InteractiveServer" ReturnUrl="@ReturnUrl" />
+                </div>
+            }
         </div>
-        <div class="field">
-            <label for="password">Password</label>
-            <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
-            <ValidationMessage For="() => Input.Password" />
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">Sign in</button>
-    </EditForm>
+    </div>
 </div>
 
 @code {
@@ -43,6 +66,9 @@
     [SupplyParameterFromForm] private SignInModel Input { get; set; } = default!;
 
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    /// <summary>"expired" when a qrbound sign-in ticket ran out before it was used.</summary>
+    [SupplyParameterFromQuery(Name = "qrbound")] private string? QrboundStatus { get; set; }
 
     private string? error;
     private bool noStaff;

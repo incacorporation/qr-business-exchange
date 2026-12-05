@@ -473,6 +473,17 @@ namespace Qrbound.POS.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("QrboundEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<DateTime?>("QrboundLinkedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("QrboundUserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -484,6 +495,10 @@ namespace Qrbound.POS.Data.Migrations
                         .HasColumnType("nvarchar(60)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("QrboundUserId")
+                        .IsUnique()
+                        .HasFilter("[QrboundUserId] IS NOT NULL");
 
                     b.HasIndex("UserName")
                         .IsUnique();

@@ -8,56 +8,94 @@
 
 <PageTitle>Staff · POS</PageTitle>
 
-<p><a href="pos">← Restaurants</a></p>
-<h1>Staff</h1>
-<p class="muted">Staff run the register and kitchen. Managers also edit the menu, tables and settings. Owners also manage staff and add restaurants. Every account works in every restaurant of this POS.</p>
+<div class="page-head">
+    <div>
+        <a class="small muted" href="pos"><Icon Name="back" CssClass="xsmall" /> All restaurants</a>
+        <h1 class="mt-1">Staff</h1>
+        <p>Staff run the register and kitchen. Managers also edit the menu, tables and settings. Owners also manage staff and add restaurants. Every account works in every restaurant.</p>
+    </div>
+</div>
 
-@if (error is not null) { <div class="alert alert-error" role="alert">@error</div> }
-@if (notice is not null) { <div class="alert alert-ok" role="status">@notice</div> }
+@if (error is not null) { <div class="alert alert-error mb-2" role="alert"><Icon Name="alert" /><span>@error</span></div> }
+@if (notice is not null) { <div class="alert alert-ok mb-2" role="status"><Icon Name="check" /><span>@notice</span></div> }
 
-<table class="grid" style="margin-bottom:1rem">
-    <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Active</th><th>Last sign-in</th><th></th></tr></thead>
-    <tbody>
-        @foreach (var s in staff)
-        {
-            @if (editId == s.Id)
-            {
-                <tr>
-                    <td><input type="text" maxlength="80" aria-label="Name" @bind="editName" /></td>
-                    <td>@s.UserName</td>
-                    <td><select aria-label="Role" @bind="editRole">@foreach (var r in Enum.GetValues<StaffRole>()) { <option value="@r">@r</option> }</select></td>
-                    <td><input type="checkbox" aria-label="Active" @bind="editActive" /></td>
-                    <td colspan="2">
-                        <div class="row">
-                            <input type="password" placeholder="New password (optional)" aria-label="New password" autocomplete="new-password" style="width:200px" @bind="editPassword" />
-                            <button type="button" class="btn btn-sm btn-primary" @onclick="() => Save(s)">Save</button>
-                            <button type="button" class="btn btn-sm" @onclick="() => editId = null">Cancel</button>
+<div class="split">
+    <div class="table-wrap">
+        <table class="grid cards">
+            <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var s in staff)
+                {
+                    <tr class="@(editId == s.Id ? "is-open" : null)" style="@(s.IsActive ? null : "opacity:.6")">
+                        <td class="primary">
+                            <span class="row-nowrap">
+                                <span class="pos-avatar" style="background:var(--brand-50);color:var(--brand-700)">@s.DisplayName[..1].ToUpperInvariant()</span>
+                                <b>@s.DisplayName</b>
+                            </span>
+                        </td>
+                        <td data-label="Username" class="muted">@s.UserName</td>
+                        <td data-label="Role"><span class="badge plain @(s.Role == StaffRole.Owner ? "badge-ok" : s.Role == StaffRole.Manager ? "badge-info" : null)">@s.Role</span></td>
+                        <td data-label="Status">
+                            @if (!s.IsActive) { <span class="badge">Off</span> }
+                            else if (s.LockedUntil > DateTime.UtcNow) { <span class="badge badge-danger">Locked</span> }
+                            else { <span class="badge badge-ok">Active</span> }
+                            @if (s.QrboundUserId is not null) { <span class="badge plain badge-info" title="@s.QrboundEmail"><Icon Name="qr" CssClass="xsmall" /> qrbound</span> }
+                        </td>
+                        <td data-label="Last sign-in" class="small muted">@(s.LastSignInAt is null ? "Never" : s.LastSignInAt.Value.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) + " UTC")</td>
+                        <td class="right actions"><button type="button" class="btn btn-sm" @onclick="() => Edit(s)"><Icon Name="edit" /> Edit</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (editId is { } id && staff.FirstOrDefault(s => s.Id == id) is { } editing)
+    {
+        <div class="card">
+            <div class="card-head">
+                <div><h3>Edit @editing.DisplayName</h3><p>@editing.UserName</p></div>
+                <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Close" @onclick="() => editId = null"><Icon Name="x" /></button>
+            </div>
+            <div class="card-body">
+                <div class="field"><label for="e-name">Name</label><input id="e-name" type="text" maxlength="80" @bind="editName" /></div>
+                <div class="field"><label for="e-role">Role</label><select id="e-role" @bind="editRole">@foreach (var r in Enum.GetValues<StaffRole>()) { <option value="@r">@r</option> }</select></div>
+                <div class="field"><label class="switch"><input type="checkbox" @bind="editActive" /><span class="track"></span> Account is active</label></div>
+                <div class="field">
+                    <label for="e-pass">New password</label>
+                    <input id="e-pass" type="password" placeholder="Leave empty to keep it" autocomplete="new-password" @bind="editPassword" />
+                    <div class="hint">Setting a password also unlocks the account.</div>
+                </div>
+                @if (editing.QrboundUserId is not null)
+                {
+                    <div class="field">
+                        <div class="label">qrbound sign-in</div>
+                        <div class="row-between">
+                            <span class="small">Linked to <b>@(editing.QrboundEmail ?? "a qrbound account")</b></span>
+                            <button type="button" class="btn btn-sm btn-danger" @onclick="() => UnlinkQrbound(editing)"><Icon Name="x" /> Unlink</button>
                         </div>
-                    </td>
-                </tr>
-            }
-            else
-            {
-                <tr style="@(s.IsActive ? null : "opacity:.55")">
-                    <td>@s.DisplayName</td>
-                    <td>@s.UserName</td>
-                    <td>@s.Role</td>
-                    <td>@(s.IsActive ? "Yes" : "No")@(s.LockedUntil > DateTime.UtcNow ? " (locked)" : "")</td>
-                    <td class="small muted">@(s.LastSignInAt?.ToString("yyyy-MM-dd HH:mm") + (s.LastSignInAt is null ? "never" : " UTC"))</td>
-                    <td class="right"><button type="button" class="btn btn-sm" @onclick="() => Edit(s)">Edit</button></td>
-                </tr>
-            }
-        }
-    </tbody>
-</table>
-
-<div class="card" style="max-width:520px">
-    <h2>Add a staff member</h2>
-    <div class="field"><label for="n-name">Name</label><input id="n-name" type="text" maxlength="80" @bind="newName" /></div>
-    <div class="field"><label for="n-user">Username</label><input id="n-user" type="text" maxlength="60" autocomplete="off" @bind="newUser" /></div>
-    <div class="field"><label for="n-pass">Password</label><input id="n-pass" type="password" autocomplete="new-password" @bind="newPassword" /><div class="hint">At least @StaffService.MinPasswordLength characters.</div></div>
-    <div class="field"><label for="n-role">Role</label><select id="n-role" @bind="newRole">@foreach (var r in Enum.GetValues<StaffRole>()) { <option value="@r">@r</option> }</select></div>
-    <button type="button" class="btn btn-primary" @onclick="Add">Add</button>
+                        <div class="hint">E.g. after a lost phone. They can link again under My account.</div>
+                    </div>
+                }
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" @onclick="() => Save(editing)"><Icon Name="check" /> Save</button>
+                    <button type="button" class="btn" @onclick="() => editId = null">Cancel</button>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="card-head"><div><h3>Add a staff member</h3><p>They sign in at /pos with these details.</p></div></div>
+            <div class="card-body">
+                <div class="field"><label for="n-name">Name</label><input id="n-name" type="text" maxlength="80" @bind="newName" /></div>
+                <div class="field"><label for="n-user">Username</label><input id="n-user" type="text" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" @bind="newUser" /></div>
+                <div class="field"><label for="n-pass">Password</label><input id="n-pass" type="password" autocomplete="new-password" @bind="newPassword" /><div class="hint">At least @StaffService.MinPasswordLength characters.</div></div>
+                <div class="field"><label for="n-role">Role</label><select id="n-role" @bind="newRole">@foreach (var r in Enum.GetValues<StaffRole>()) { <option value="@r">@r</option> }</select></div>
+                <button type="button" class="btn btn-primary btn-block" @onclick="Add"><Icon Name="plus" /> Add staff member</button>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -97,6 +135,9 @@
             editId = null;
         }, $"{editName} saved.");
     }
+
+    private Task UnlinkQrbound(StaffMember s) =>
+        Run(() => Staff.UnlinkQrboundAsync(s.Id), $"{s.DisplayName}'s qrbound account is unlinked.");
 
     private async Task Add()
     {

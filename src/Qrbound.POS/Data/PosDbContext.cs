@@ -120,6 +120,10 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
             e.Property(x => x.DisplayName).HasMaxLength(80).IsRequired();
             e.Property(x => x.PasswordHash).HasMaxLength(200).IsRequired();
             e.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.QrboundUserId).HasMaxLength(64);
+            e.Property(x => x.QrboundEmail).HasMaxLength(254);
+            // One qrbound account signs in as at most one staff member.
+            e.HasIndex(x => x.QrboundUserId).IsUnique().HasFilter("[QrboundUserId] IS NOT NULL");
         });
     }
 }

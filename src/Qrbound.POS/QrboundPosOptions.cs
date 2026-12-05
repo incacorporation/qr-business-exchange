@@ -48,6 +48,30 @@ public sealed class QrboundPosOptions
     public PaymentOptions Payments { get; set; } = new();
 
     public CustomerSignInOptions CustomerSignIn { get; set; } = new();
+
+    public StaffSignInOptions StaffSignIn { get; set; } = new();
+}
+
+/// <summary>
+/// Staff can also sign in by scanning a QR code with the qrbound app on their phone (the QrboundSignIn
+/// component from Qrbound.SignIn), once they've linked their qrbound account on /pos/account. The
+/// component exchanges the code with PKCE and no secret, so it needs a <b>public</b> qrbound
+/// application: register one (Businesses → your business → Applications → New application, Public)
+/// with the same redirect URI as customer sign-in, or reuse the customer application if it's public.
+/// </summary>
+public sealed class StaffSignInOptions
+{
+    /// <summary>Offer "Sign in with qrbound" on the staff sign-in page (default true, when a client ID is known).</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>The public application's client_id. Null uses <see cref="CustomerSignInOptions.ClientId"/>.</summary>
+    public string? ClientId { get; set; }
+
+    /// <summary>A redirect URI registered for that application. Null uses customer sign-in's redirect URI.</summary>
+    public string? RedirectUri { get; set; }
+
+    /// <summary>A user category of the application to ask for (e.g. <c>business</c>). Null asks for none.</summary>
+    public string? Category { get; set; }
 }
 
 /// <summary>

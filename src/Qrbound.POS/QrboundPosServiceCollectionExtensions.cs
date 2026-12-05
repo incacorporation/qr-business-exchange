@@ -108,6 +108,23 @@ public static class QrboundPosServiceCollectionExtensions
 
         services.AddScoped<CurrentCustomer>();
 
+        // Staff QR sign-in: the QrboundSignIn component (Qrbound.SignIn) in Direct mode, with the ID token
+        // checked again on the server before the staff cookie is set.
+        if (StaffQrboundSignIn.Resolve(settings) is { } staffQr)
+        {
+            services.AddQrboundSignIn(o =>
+            {
+                o.Authority = staffQr.Authority;
+                o.PortalBaseUrl = staffQr.PortalBaseUrl;
+                o.ClientId = staffQr.ClientId;
+                o.RedirectUri = staffQr.RedirectUri;
+                o.TokenExchange = Qrbound.SignIn.QrboundTokenExchange.Direct;
+            });
+        }
+
+        services.AddMemoryCache();
+        services.AddSingleton<StaffQrboundSignIn>();
+
         // Staff sign in with a cookie of their own scheme, customers with another. The POS's combined
         // scheme reads both and is the default only when the host app hasn't chosen one.
         services.AddAuthentication()
@@ -208,6 +225,7 @@ public static class QrboundPosServiceCollectionExtensions
     public static IEndpointRouteBuilder MapQrboundPos(this IEndpointRouteBuilder endpoints)
     {
         CustomerSignIn.Map(endpoints);
+        StaffQrboundSignIn.Map(endpoints);
 
         endpoints.MapPost("/pos/signout", async (HttpContext http) =>
         {
